@@ -301,6 +301,8 @@ function ChatPage() {
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
   const streamController = useRef(null)
+  const [pageMin, setPageMin] = useState('')
+  const [pageMax, setPageMax] = useState('')
   const bottom = useRef(null)
 
   useEffect(() => {
@@ -348,7 +350,12 @@ function ChatPage() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ question: value, document_ids: selected }),
+        body: JSON.stringify({
+          question: value,
+          document_ids: selected,
+          page_min: pageMin ? Number(pageMin) : null,
+          page_max: pageMax ? Number(pageMax) : null,
+        }),
         signal: streamController.current.signal,
       })
       await consumeSseResponse(response, event => {
@@ -397,6 +404,11 @@ function ChatPage() {
           <div className="flex items-center gap-2 overflow-x-auto">
             <span className="shrink-0 text-xs font-bold text-muted">Sources</span>
             {documents.map(doc => <button key={doc.id} onClick={() => toggleDocument(doc.id)} className={`source-chip ${selected.includes(doc.id) ? 'selected' : ''}`}><FileText size={13} />{doc.name}</button>)}
+            <label className="ml-2 flex shrink-0 items-center gap-1 text-[11px] text-muted">Page
+              <input type="number" min="1" value={pageMin} onChange={e => setPageMin(e.target.value)} aria-label="Minimum page" className="h-8 w-16 rounded-lg border border-black/[0.07] bg-white px-2 text-xs outline-none dark:border-white/10 dark:bg-white/5" />
+              to
+              <input type="number" min="1" value={pageMax} onChange={e => setPageMax(e.target.value)} aria-label="Maximum page" className="h-8 w-16 rounded-lg border border-black/[0.07] bg-white px-2 text-xs outline-none dark:border-white/10 dark:bg-white/5" />
+            </label>
           </div>
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
