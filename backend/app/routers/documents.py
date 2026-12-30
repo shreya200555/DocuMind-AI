@@ -26,6 +26,9 @@ def document_response(document: Document) -> dict:
         "page_count": document.page_count,
         "error": document.error,
         "created_at": document.created_at.isoformat(),
+        "retry_count": document.retry_count,
+        "started_at": document.started_at.isoformat() if document.started_at else None,
+        "finished_at": document.finished_at.isoformat() if document.finished_at else None,
     }
 
 

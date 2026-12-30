@@ -37,6 +37,7 @@ def test_upload_txt_document_and_extract_chunks():
     assert response.status_code == 202
     document = response.json()
     assert document["name"] == "notes.txt"
+    assert document["retry_count"] == 0
 
     for _ in range(20):
         detail = client.get(f"/api/documents/{document['id']}", headers=headers)

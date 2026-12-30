@@ -41,5 +41,8 @@ class DocumentResponse(BaseModel):
     page_count: int | None = None
     error: str | None = None
     created_at: str | None = None
+    retry_count: int = 0
+    started_at: str | None = None
+    finished_at: str | None = None
 
 
