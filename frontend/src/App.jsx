@@ -5,10 +5,11 @@ import {
   Archive, ArrowLeft, ArrowUp, BarChart3, Brain, Check, ChevronDown,
   CircleHelp, FileText, Github, LayoutDashboard, Library, LogOut,
   Menu, Moon, Plus, Search, Send, Settings, Sparkles, Sun,
-  Trash2, UploadCloud, UserRound, X,
+  UploadCloud, UserRound, X,
 } from 'lucide-react'
 import { api } from './api'
 import Logo from './components/Logo'
+import DocumentCard from './components/DocumentCard'
 
 const navigation = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -264,19 +265,6 @@ function Dashboard() {
   )
 }
 
-function DocumentCard({ document, onDelete }) {
-  return (
-    <article className="document-card">
-      <div className="flex items-start justify-between">
-        <span className={`file-icon ${document.file_type}`}>{document.file_type.toUpperCase()}</span>
-        {onDelete && <button className="icon-button" onClick={() => onDelete(document.id)}><Trash2 size={15} /></button>}
-      </div>
-      <h3 className="mt-5 truncate text-sm font-bold">{document.name}</h3>
-      <div className="mt-3 flex items-center justify-between text-[11px] text-muted"><span>{document.status}</span><span>{document.page_count ? `${document.page_count} pages` : `${Math.max(1, Math.round(document.size_bytes / 1024))} KB`}</span></div>
-      {document.status === 'processing' && <div className="mt-3 h-1 overflow-hidden rounded-full bg-black/5"><div className="h-full w-2/3 animate-pulse rounded-full bg-lavender" /></div>}
-    </article>
-  )
-}
 
 function LibraryPage() {
   const [documents, setDocuments] = useState([])
