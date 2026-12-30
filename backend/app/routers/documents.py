@@ -1,4 +1,3 @@
-import shutil
 import uuid
 from pathlib import Path
 
@@ -111,6 +110,10 @@ async def upload_document(
                 stored_path.unlink(missing_ok=True)
                 raise HTTPException(status_code=413, detail="Document exceeds the 25 MB upload limit")
             destination.write(chunk)
+
+    if size == 0:
+        stored_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail="The uploaded document is empty")
 
     document = Document(
         user_id=user.id,

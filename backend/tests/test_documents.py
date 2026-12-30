@@ -68,3 +68,24 @@ def test_document_isolated_by_user():
 
     detail = client.get(f"/api/documents/{document_id}", headers=other_headers)
     assert detail.status_code == 404
+
+
+def test_upload_rejects_empty_file():
+    headers = authenticate()
+    response = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("empty.txt", BytesIO(b""), "text/plain")},
+    )
+    assert response.status_code == 400
+    assert "empty" in response.json()["detail"].lower()
+
+
+def test_upload_rejects_unsupported_format():
+    headers = authenticate()
+    response = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("image.png", BytesIO(b"not-a-document"), "image/png")},
+    )
+    assert response.status_code == 400
