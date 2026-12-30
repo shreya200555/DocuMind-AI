@@ -276,3 +276,23 @@ def test_streaming_chat_returns_sse_fallback():
     assert response.headers["content-type"].startswith("text/event-stream")
     assert '"type": "token"' in response.text
     assert '"type": "done"' in response.text
+
+
+def test_chat_rejects_invalid_page_range():
+    headers = authenticate()
+    conversation = client.post(
+        "/api/chat/conversations",
+        headers=headers,
+        json={"title": "Invalid range", "document_ids": []},
+    )
+    response = client.post(
+        f"/api/chat/conversations/{conversation.json()['id']}/messages",
+        headers=headers,
+        json={
+            "question": "What is on these pages?",
+            "document_ids": [],
+            "page_min": 20,
+            "page_max": 10,
+        },
+    )
+    assert response.status_code == 422

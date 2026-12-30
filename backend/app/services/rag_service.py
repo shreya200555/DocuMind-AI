@@ -9,11 +9,25 @@ from app.models import DocumentChunk
 from app.services.vector_store import search_chunks
 
 
-def keyword_search(db: Session, document_ids: list[str], query: str, limit: int = 8) -> list[dict]:
+def keyword_search(
+    db: Session,
+    document_ids: list[str],
+    query: str,
+    limit: int = 8,
+    file_types: list[str] | None = None,
+    page_min: int | None = None,
+    page_max: int | None = None,
+) -> list[dict]:
     terms = {term.lower() for term in re.findall(r"[a-z0-9]+", query) if len(term) > 2}
     chunks = db.query(DocumentChunk).filter(DocumentChunk.document_id.in_(document_ids)).all()
     ranked = []
     for chunk in chunks:
+        if file_types and chunk.document.file_type not in file_types:
+            continue
+        if page_min is not None and chunk.page_number is not None and chunk.page_number < page_min:
+            continue
+        if page_max is not None and chunk.page_number is not None and chunk.page_number > page_max:
+            continue
         words = Counter(re.findall(r"[a-z0-9]+", chunk.content.lower()))
         score = sum(words[term] for term in terms)
         if terms and score == 0:
@@ -30,16 +44,41 @@ def keyword_search(db: Session, document_ids: list[str], query: str, limit: int 
     return ranked[:limit]
 
 
-def retrieve_chunks(db: Session, user_id: str, document_ids: list[str], query: str) -> list[dict]:
+def retrieve_chunks(
+    db: Session,
+    user_id: str,
+    document_ids: list[str],
+    query: str,
+    file_types: list[str] | None = None,
+    page_min: int | None = None,
+    page_max: int | None = None,
+) -> list[dict]:
     if not document_ids:
         return []
     try:
-        matches = search_chunks(user_id, query, document_ids)
+        matches = search_chunks(
+            user_id,
+            query,
+            document_ids,
+            file_types=file_types,
+            page_min=page_min,
+            page_max=page_max,
+        )
         if matches:
             return rerank_matches(matches, query)
     except Exception:
         pass
-    return rerank_matches(keyword_search(db, document_ids, query), query)
+    return rerank_matches(
+        keyword_search(
+            db,
+            document_ids,
+            query,
+            file_types=file_types,
+            page_min=page_min,
+            page_max=page_max,
+        ),
+        query,
+    )
 
 
 def rerank_matches(matches: list[dict], query: str, limit: int = 8) -> list[dict]:

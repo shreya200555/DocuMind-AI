@@ -1,7 +1,7 @@
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 from fastapi.responses import StreamingResponse
 
@@ -18,6 +18,15 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 class ChatRequest(BaseModel):
     question: str = Field(min_length=2, max_length=4000)
     document_ids: list[str] = Field(default_factory=list)
+    file_types: list[str] = Field(default_factory=list)
+    page_min: int | None = Field(default=None, ge=1)
+    page_max: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def validate_page_range(self):
+        if self.page_min is not None and self.page_max is not None and self.page_min > self.page_max:
+            raise ValueError("page_min cannot exceed page_max")
+        return self
 
 
 class ConversationRequest(BaseModel):
@@ -57,7 +66,15 @@ def stream_message(
         Message.conversation_id == conversation.id,
     ).order_by(Message.created_at).all()
     history = [{"role": message.role, "content": message.content} for message in history_rows]
-    matches = retrieve_chunks(db, user.id, sorted(document_ids), payload.question)
+    matches = retrieve_chunks(
+        db,
+        user.id,
+        sorted(document_ids),
+        payload.question,
+        file_types=payload.file_types,
+        page_min=payload.page_min,
+        page_max=payload.page_max,
+    )
     context = build_context(matches)
     citations = [{
         "document_id": match["document_id"],
@@ -253,7 +270,15 @@ def send_message(
 
     history_rows = db.query(Message).filter(Message.conversation_id == conversation.id).order_by(Message.created_at).all()
     history = [{"role": message.role, "content": message.content} for message in history_rows]
-    matches = retrieve_chunks(db, user.id, sorted(document_ids), payload.question)
+    matches = retrieve_chunks(
+        db,
+        user.id,
+        sorted(document_ids),
+        payload.question,
+        file_types=payload.file_types,
+        page_min=payload.page_min,
+        page_max=payload.page_max,
+    )
     context = build_context(matches)
     answer = generate_answer(payload.question, context, history)
 
