@@ -9,6 +9,19 @@ from app.models import DocumentChunk
 from app.services.vector_store import search_chunks
 
 
+QUERY_STOP_WORDS = {
+    "about", "can", "could", "does", "explain", "find", "from", "give",
+    "please", "tell", "the", "this", "what", "when", "where", "which",
+    "why", "with",
+}
+
+
+def normalize_query(query: str) -> str:
+    words = re.findall(r"[a-z0-9]+", query.lower())
+    terms = [word for word in words if word not in QUERY_STOP_WORDS]
+    return " ".join(terms) or query.strip()
+
+
 def keyword_search(
     db: Session,
     document_ids: list[str],
@@ -55,10 +68,11 @@ def retrieve_chunks(
 ) -> list[dict]:
     if not document_ids:
         return []
+    normalized_query = normalize_query(query)
     try:
         matches = search_chunks(
             user_id,
-            query,
+            normalized_query,
             document_ids,
             file_types=file_types,
             page_min=page_min,
@@ -72,7 +86,7 @@ def retrieve_chunks(
         keyword_search(
             db,
             document_ids,
-            query,
+            normalized_query,
             file_types=file_types,
             page_min=page_min,
             page_max=page_max,
