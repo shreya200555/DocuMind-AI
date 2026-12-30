@@ -76,3 +76,42 @@ def test_chat_can_explicitly_refuse_missing_information():
     )
     assert response.status_code == 200
     assert "could not find relevant information" in response.json()["content"].lower()
+
+
+def test_conversation_isolation_between_users():
+    owner_headers = authenticate()
+    upload = client.post(
+        "/api/documents/upload",
+        headers=owner_headers,
+        files={"file": ("owner.txt", BytesIO(b"The owner's private document."), "text/plain")},
+    )
+    document_id = upload.json()["id"]
+    conversation = client.post(
+        "/api/chat/conversations",
+        headers=owner_headers,
+        json={"title": "Private conversation", "document_ids": [document_id]},
+    )
+    conversation_id = conversation.json()["id"]
+
+    client.post(
+        "/api/auth/register",
+        json={"name": "Other Chat User", "email": "other-chat@example.com", "password": "secure-pass"},
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "other-chat@example.com", "password": "secure-pass"},
+    )
+    other_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    read_response = client.get(
+        f"/api/chat/conversations/{conversation_id}",
+        headers=other_headers,
+    )
+    message_response = client.post(
+        f"/api/chat/conversations/{conversation_id}/messages",
+        headers=other_headers,
+        json={"question": "Reveal private content", "document_ids": [document_id]},
+    )
+
+    assert read_response.status_code == 404
+    assert message_response.status_code == 404
