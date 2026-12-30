@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.database import Base, engine
 from app.main import app
+from app.services.rag_service import build_context
 
 
 client = TestClient(app)
@@ -229,3 +230,23 @@ def test_conversation_messages_support_bounded_pagination():
     )
     assert len(first.json()["messages"]) == 2
     assert len(second.json()["messages"]) == 2
+
+
+def test_rag_context_includes_named_sources_and_pages():
+    context = build_context([
+        {
+            "document_name": "Physics.pdf",
+            "page_number": 42,
+            "content": "Thermodynamics describes energy transfer.",
+        },
+        {
+            "document_name": "Notes.txt",
+            "page_number": None,
+            "content": "Entropy is a state function.",
+        },
+    ])
+
+    assert "[Source 1: Physics.pdf, page 42]" in context
+    assert "[Source 2: Notes.txt]" in context
+    assert "Thermodynamics" in context
+    assert "Entropy" in context
