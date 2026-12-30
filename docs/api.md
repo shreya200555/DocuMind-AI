@@ -18,6 +18,7 @@ X-Request-ID: optional
 - `GET /api/auth/me`
 - `PATCH /api/auth/me`
 - `POST /api/auth/change-password`
+- `DELETE /api/auth/me`
 
 ## Documents
 
@@ -27,6 +28,7 @@ X-Request-ID: optional
 - `GET /api/documents/{document_id}/preview`
 - `GET /api/documents/{document_id}/chunks`
 - `DELETE /api/documents/{document_id}`
+- `POST /api/documents/{document_id}/reprocess`
 
 Document listing supports:
 
@@ -38,6 +40,8 @@ Document listing supports:
 - `limit`: 1–100
 - `offset`: non-negative offset
 
+The preview endpoint returns a bounded text excerpt and chunk count. The chunks endpoint returns page-aware chunks with pagination.
+
 Chunk listing and uploads are subject to ownership and size rules.
 
 ## Conversations and chat
@@ -48,6 +52,11 @@ Chunk listing and uploads are subject to ownership and size rules.
 - `PATCH /api/chat/conversations/{conversation_id}`
 - `DELETE /api/chat/conversations/{conversation_id}`
 - `POST /api/chat/conversations/{conversation_id}/messages`
+- `POST /api/chat/conversations/{conversation_id}/messages/stream`
+
+Chat requests accept optional `file_types`, `page_min`, and `page_max` metadata constraints.
+
+The streaming endpoint returns Server-Sent Events. Token events contain generated text; the final done event contains citations.
 
 Conversation and message lists support bounded `limit` and `offset` parameters.
 
