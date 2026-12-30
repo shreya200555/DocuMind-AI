@@ -19,6 +19,7 @@ import ResultCard from './components/ResultCard'
 import ProfileForm from './components/ProfileForm'
 import PasswordForm from './components/PasswordForm'
 import AccountDeletion from './components/AccountDeletion'
+import LoadingSkeleton from './components/LoadingSkeleton'
 import { getThemePreference, setThemePreference } from './utils/themePreference'
 import { buildDocumentQuery } from './utils/documentFilters'
 import { consumeSseResponse } from './utils/sse'
@@ -249,6 +250,7 @@ function Dashboard() {
 
 function LibraryPage() {
   const [documents, setDocuments] = useState([])
+  const [loading, setLoading] = useState(true)
   const [previewId, setPreviewId] = useState('')
   const [query, setQuery] = useState('')
   const [fileType, setFileType] = useState('')
@@ -256,10 +258,12 @@ function LibraryPage() {
   const [sortBy, setSortBy] = useState('created_at')
   const [order, setOrder] = useState('desc')
   async function load() {
+    setLoading(true)
     try {
       const filters = buildDocumentQuery({ search: query, fileType, status, sortBy, order })
       setDocuments(await api(`/api/documents?${filters}`))
     } catch { setDocuments([]) }
+    finally { setLoading(false) }
   }
   useEffect(() => { load(); const interval = setInterval(load, 4000); return () => clearInterval(interval) }, [query, fileType, status, sortBy, order])
   async function remove(id) { await api(`/api/documents/${id}`, { method: 'DELETE' }); load() }
@@ -280,7 +284,7 @@ function LibraryPage() {
           {order === 'asc' ? 'Ascending' : 'Descending'}
         </button>
       </div>
-      {documents.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{documents.map(doc => <DocumentCard key={doc.id} document={doc} onDelete={remove} onPreview={setPreviewId} />)}</div> : <EmptyState icon={Library} title="No documents found" text="Upload a PDF, DOCX or TXT file to start." />}
+      {loading ? <div className="rounded-2xl border border-black/[0.055] bg-white p-5 dark:border-white/10 dark:bg-white/5"><LoadingSkeleton lines={4} /></div> : documents.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{documents.map(doc => <DocumentCard key={doc.id} document={doc} onDelete={remove} onPreview={setPreviewId} />)}</div> : <EmptyState icon={Library} title="No documents found" text="Upload a PDF, DOCX or TXT file to start." />}
       <DocumentPreview documentId={previewId} onClose={() => setPreviewId('')} />
     </Page>
   )
