@@ -9,6 +9,7 @@ from app.routers.auth import router as auth_router
 from app.routers.documents import router as documents_router
 from app.routers.chat import router as chat_router
 from app.routers.tools import router as tools_router
+from sqlalchemy import text
 
 Base.metadata.create_all(bind=engine)
 
@@ -40,5 +41,15 @@ app.include_router(tools_router)
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "app": settings.app_name}
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        database_status = "ok"
+    except Exception:
+        database_status = "unavailable"
+    return {
+        "status": "ok" if database_status == "ok" else "degraded",
+        "app": settings.app_name,
+        "database": database_status,
+    }
 
