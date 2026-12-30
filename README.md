@@ -73,6 +73,15 @@ npm run dev
 
 The UI runs at `http://localhost:5173`.
 
+## Docker Compose
+
+```powershell
+copy .env.example .env
+docker compose up --build
+```
+
+This starts PostgreSQL, the FastAPI backend, and the production frontend. The backend image includes Tesseract OCR support.
+
 ### Database migrations
 
 From the backend directory:
