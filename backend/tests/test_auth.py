@@ -96,3 +96,23 @@ def test_authenticated_user_can_change_password():
     )
     assert relogin.status_code == 200
 
+
+def test_authenticated_user_can_update_profile_name():
+    client.post(
+        "/api/auth/register",
+        json={"name": "Original Name", "email": "profile@example.com", "password": "secure-pass"},
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "profile@example.com", "password": "secure-pass"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    updated = client.patch(
+        "/api/auth/me",
+        headers=headers,
+        json={"name": "Updated Name"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Updated Name"
+

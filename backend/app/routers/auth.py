@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
-from app.schemas import LoginRequest, PasswordChangeRequest, RegisterRequest, TokenResponse, UserResponse
+from app.schemas import LoginRequest, PasswordChangeRequest, RegisterRequest, TokenResponse, UserResponse, UserUpdateRequest
 from app.services.auth_service import create_access_token, decode_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
@@ -62,4 +62,16 @@ def change_password(
     user.hashed_password = hash_password(payload.new_password)
     db.commit()
     return {"status": "password_changed"}
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_profile(
+    payload: UserUpdateRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    user.name = payload.name.strip()
+    db.commit()
+    db.refresh(user)
+    return user
 
