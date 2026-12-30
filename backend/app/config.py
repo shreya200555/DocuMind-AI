@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    ocr_enabled: bool = True
+    tesseract_cmd: str = ""
     cors_origins: str = "http://localhost:5173"
 
     @property

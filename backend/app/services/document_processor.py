@@ -4,6 +4,10 @@ from pathlib import Path
 
 import fitz
 from docx import Document as DocxDocument
+from PIL import Image
+import pytesseract
+
+from app.config import settings
 
 
 MAX_CHARS = 1800
@@ -23,6 +27,21 @@ class DocumentChunk:
     content: str
 
 
+def ocr_page(page: fitz.Page) -> str:
+    if not settings.ocr_enabled:
+        return ""
+    if settings.tesseract_cmd:
+        pytesseract.pytesseract.tesseract_cmd = settings.tesseract_cmd
+    try:
+        pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+        image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+        return clean_text(pytesseract.image_to_string(image))
+    except Exception as exc:
+        if isinstance(exc, pytesseract.TesseractNotFoundError):
+            return ""
+        return ""
+
+
 def clean_text(text: str) -> str:
     text = text.replace("\u00a0", " ")
     text = re.sub(r"[ \t]+", " ", text)
@@ -37,7 +56,10 @@ def extract_document(path: str, file_type: str) -> list[ExtractedPage]:
         pages = []
         with fitz.open(path) as pdf:
             for page_index in range(pdf.page_count):
-                page_text = clean_text(pdf.load_page(page_index).get_text("text"))
+                page = pdf.load_page(page_index)
+                page_text = clean_text(page.get_text("text"))
+                if not page_text:
+                    page_text = ocr_page(page)
                 pages.append(ExtractedPage(page_index + 1, page_text))
         return pages
 

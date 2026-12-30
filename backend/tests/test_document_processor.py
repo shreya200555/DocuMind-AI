@@ -2,6 +2,7 @@ from pathlib import Path
 
 import fitz
 from docx import Document as DocxDocument
+import app.services.document_processor as processor
 
 from app.services.document_processor import (
     ExtractedPage,
@@ -81,3 +82,18 @@ def test_require_extractable_text_rejects_empty_pages():
 
     with pytest.raises(ValueError, match="no extractable text"):
         require_extractable_text(pages)
+
+
+def test_scanned_pdf_uses_ocr_fallback_with_page_number(tmp_path: Path, monkeypatch):
+    path = tmp_path / "scanned.pdf"
+    pdf = fitz.open()
+    pdf.new_page()
+    pdf.save(path)
+    pdf.close()
+    monkeypatch.setattr(processor, "ocr_page", lambda page: "Scanned thermodynamics text")
+
+    pages = extract_document(str(path), "pdf")
+
+    assert len(pages) == 1
+    assert pages[0].page_number == 1
+    assert pages[0].text == "Scanned thermodynamics text"
