@@ -1,0 +1,81 @@
+from io import BytesIO
+
+from fastapi.testclient import TestClient
+
+from app.database import Base, engine
+from app.main import app
+
+
+client = TestClient(app)
+
+
+def setup_function():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+
+def authenticate_and_upload(*documents):
+    client.post(
+        "/api/auth/register",
+        json={"name": "Tools User", "email": "tools@example.com", "password": "secure-pass"},
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "tools@example.com", "password": "secure-pass"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    ids = []
+    for name, content in documents:
+        response = client.post(
+            "/api/documents/upload",
+            headers=headers,
+            files={"file": (name, BytesIO(content.encode()), "text/plain")},
+        )
+        ids.append(response.json()["id"])
+    return headers, ids
+
+
+def test_summary_and_quiz_generation():
+    headers, ids = authenticate_and_upload(
+        ("study.txt", "Photosynthesis converts light energy into chemical energy. Plants store glucose."),
+    )
+    summary = client.post(
+        "/api/tools/summarize",
+        headers=headers,
+        json={"document_ids": ids, "type": "key_points"},
+    )
+    assert summary.status_code == 200
+    assert summary.json()["summary"]
+
+    quiz = client.post(
+        "/api/tools/quiz",
+        headers=headers,
+        json={"document_ids": ids, "count": 2, "difficulty": "easy", "type": "short_answer"},
+    )
+    assert quiz.status_code == 200
+    assert len(quiz.json()["questions"]) >= 1
+
+
+def test_resume_and_document_comparison():
+    headers, ids = authenticate_and_upload(
+        ("resume.txt", "Education: Computer Science. Skills: Python, SQL, React."),
+        ("paper.txt", "Python and SQL are used for data analysis. React supports web interfaces."),
+    )
+    resume = client.post(
+        "/api/tools/resume/analyze",
+        headers=headers,
+        json={
+            "resume_document_id": ids[0],
+            "job_description": "We need Python, SQL, Docker and cloud experience.",
+        },
+    )
+    assert resume.status_code == 200
+    assert "missing_skills" in resume.json()
+
+    comparison = client.post(
+        "/api/tools/compare",
+        headers=headers,
+        json={"document_ids": ids},
+    )
+    assert comparison.status_code == 200
+    assert len(comparison.json()["source_documents"]) == 2

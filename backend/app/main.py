@@ -6,6 +6,7 @@ from app.database import Base, engine
 from app.routers.auth import router as auth_router
 from app.routers.documents import router as documents_router
 from app.routers.chat import router as chat_router
+from app.routers.tools import router as tools_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -24,6 +25,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(documents_router)
 app.include_router(chat_router)
+app.include_router(tools_router)
 
 
 @app.get("/api/health")

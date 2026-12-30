@@ -87,3 +87,30 @@ class Message(Base):
 
     conversation: Mapped["Conversation"] = relationship(back_populates="messages")
 
+
+class GeneratedQuiz(Base):
+    __tablename__ = "generated_quizzes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_value)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    document_ids: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(String(255))
+    difficulty: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+
+    questions: Mapped[list["QuizQuestion"]] = relationship(back_populates="quiz", cascade="all, delete-orphan")
+
+
+class QuizQuestion(Base):
+    __tablename__ = "quiz_questions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_value)
+    quiz_id: Mapped[str] = mapped_column(ForeignKey("generated_quizzes.id"), index=True)
+    question_type: Mapped[str] = mapped_column(String(30))
+    question: Mapped[str] = mapped_column(Text)
+    options: Mapped[str] = mapped_column(Text, default="[]")
+    correct_answer: Mapped[str] = mapped_column(Text)
+    explanation: Mapped[str] = mapped_column(Text, default="")
+
+    quiz: Mapped["GeneratedQuiz"] = relationship(back_populates="questions")
+
