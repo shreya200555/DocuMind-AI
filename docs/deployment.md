@@ -40,6 +40,31 @@ Serve `frontend/dist` with a static host or reverse proxy. Set `VITE_API_URL` be
 - Back up PostgreSQL and the upload/vector volumes.
 - Use HTTPS and a secrets manager.
 
+## Docker Compose
+
+The repository includes backend/frontend Dockerfiles and `docker-compose.yml`.
+
+```powershell
+copy .env.example .env
+docker compose up --build
+```
+
+Services:
+
+- Frontend: `http://localhost`
+- Backend: `http://localhost:8000`
+- PostgreSQL: internal Compose service
+
+The backend image includes Tesseract OCR. Upload and ChromaDB storage are persisted through the `document_data` volume.
+
+Set production values before deployment:
+
+```text
+POSTGRES_PASSWORD=<strong password>
+SECRET_KEY=<high entropy secret>
+OPENAI_API_KEY=<provider key>
+```
+
 ## Suggested release checks
 
 1. Run backend tests.
