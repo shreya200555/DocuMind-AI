@@ -79,3 +79,37 @@ def test_resume_and_document_comparison():
     )
     assert comparison.status_code == 200
     assert len(comparison.json()["source_documents"]) == 2
+
+
+def test_tool_endpoints_reject_unowned_documents():
+    owner_headers, ids = authenticate_and_upload(
+        ("owner.txt", "Private resume with Python and SQL experience."),
+        ("owner-paper.txt", "Private analysis of Python and SQL."),
+    )
+
+    client.post(
+        "/api/auth/register",
+        json={"name": "Other Tools User", "email": "other-tools@example.com", "password": "secure-pass"},
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "other-tools@example.com", "password": "secure-pass"},
+    )
+    other_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    resume = client.post(
+        "/api/tools/resume/analyze",
+        headers=other_headers,
+        json={
+            "resume_document_id": ids[0],
+            "job_description": "We need Python, SQL, Docker and cloud experience.",
+        },
+    )
+    assert resume.status_code == 404
+
+    comparison = client.post(
+        "/api/tools/compare",
+        headers=other_headers,
+        json={"document_ids": ids},
+    )
+    assert comparison.status_code == 404
