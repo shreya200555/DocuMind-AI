@@ -52,6 +52,22 @@ def process_document(document_id: str, path: str, file_type: str) -> None:
             ))
         document.status = DocumentStatus.READY
         db.commit()
+        try:
+            from app.services.vector_store import add_document_chunks
+            db.refresh(document)
+            stored_chunks = db.query(DocumentChunk).filter(DocumentChunk.document_id == document.id).all()
+            add_document_chunks(document.user_id, [
+                {
+                    "id": chunk.id,
+                    "document_id": chunk.document_id,
+                    "document_name": document.name,
+                    "page_number": chunk.page_number,
+                    "content": chunk.content,
+                }
+                for chunk in stored_chunks
+            ])
+        except Exception:
+            pass
     except Exception as exc:
         if "document" in locals() and document:
             document.status = DocumentStatus.FAILED
@@ -132,6 +148,8 @@ def delete_document(
     document = db.query(Document).filter(Document.id == document_id, Document.user_id == user.id).first()
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
+    from app.services.vector_store import delete_document as delete_document_vectors
+    delete_document_vectors(user.id, document.id)
     try:
         Path(document.file_path).unlink(missing_ok=True)
     finally:
