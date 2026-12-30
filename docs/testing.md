@@ -35,6 +35,13 @@ Build the production bundle:
 npm run build
 ```
 
+Run Chromium end-to-end smoke journeys:
+
+```powershell
+npx playwright install chromium
+npm run test:e2e
+```
+
 ## Test coverage areas
 
 - Authentication and password changes
@@ -51,6 +58,10 @@ npm run build
 - Quiz generation, history, detail, and deletion
 - Accessible reusable frontend components
 - Theme persistence and document upload controls
+- OCR fallback page preservation
+- Metadata-aware retrieval and page constraints
+- Streaming SSE chat token/done events
+- Account deletion and authentication cleanup
 
 ## Verification rule
 
