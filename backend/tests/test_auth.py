@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app.database import Base, engine
-from app.main import app
+from app.main import app, auth_attempts
 from app.models import User
 
 
@@ -11,6 +11,7 @@ client = TestClient(app)
 def setup_function():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
+    auth_attempts.clear()
 
 
 def test_health():
@@ -19,6 +20,7 @@ def test_health():
     assert response.json()["status"] == "ok"
     assert response.json()["database"] == "ok"
     assert response.headers["x-request-id"]
+    assert response.headers["x-content-type-options"] == "nosniff"
 
 
 def test_register_login_and_me():
@@ -116,4 +118,14 @@ def test_authenticated_user_can_update_profile_name():
     )
     assert updated.status_code == 200
     assert updated.json()["name"] == "Updated Name"
+
+
+def test_authentication_rate_limit_rejects_abuse():
+    response = None
+    for _ in range(21):
+        response = client.post(
+            "/api/auth/login",
+            json={"email": "unknown@example.com", "password": "invalid-password"},
+        )
+    assert response.status_code == 429
 

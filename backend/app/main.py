@@ -1,4 +1,6 @@
 import uuid
+import time
+from collections import defaultdict
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,6 +27,33 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Content-Security-Policy"] = "default-src 'self'"
+    return response
+
+
+auth_attempts = defaultdict(list)
+
+
+@app.middleware("http")
+async def auth_rate_limit(request, call_next):
+    if request.url.path in {"/api/auth/login", "/api/auth/register", "/api/auth/change-password"}:
+        key = request.client.host if request.client else "unknown"
+        now = time.time()
+        timestamps = [stamp for stamp in auth_attempts[key] if now - stamp < 60]
+        timestamps.append(now)
+        auth_attempts[key] = timestamps
+        if len(timestamps) > 20:
+            from fastapi.responses import JSONResponse
+            return JSONResponse(status_code=429, content={"detail": "Too many authentication attempts"})
+    return await call_next(request)
 
 
 @app.middleware("http")
