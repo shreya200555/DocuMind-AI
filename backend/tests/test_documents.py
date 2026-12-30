@@ -178,3 +178,23 @@ def test_list_documents_supports_bounded_pagination():
     assert second_page.status_code == 200
     assert len(first_page.json()) == 2
     assert len(second_page.json()) == 1
+
+
+def test_owned_document_preview_returns_text_metadata():
+    headers = authenticate()
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("preview.txt", BytesIO(b"Previewable document content for testing."), "text/plain")},
+    )
+    document_id = upload.json()["id"]
+
+    preview = client.get(
+        f"/api/documents/{document_id}/preview",
+        headers=headers,
+        params={"limit": 500},
+    )
+    assert preview.status_code == 200
+    assert preview.json()["name"] == "preview.txt"
+    assert "Previewable document content" in preview.json()["preview"]
+    assert preview.json()["chunk_count"] >= 1
