@@ -1,7 +1,7 @@
 import json
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from openai import OpenAI
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -247,3 +247,37 @@ def compare_documents(
         "contradictions": [],
         "source_documents": document_names,
     }
+
+
+@router.get("/quizzes")
+def list_quizzes(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    quizzes = db.query(GeneratedQuiz).filter(
+        GeneratedQuiz.user_id == user.id,
+    ).order_by(GeneratedQuiz.created_at.desc()).all()
+    return [{
+        "id": quiz.id,
+        "title": quiz.title,
+        "difficulty": quiz.difficulty,
+        "document_ids": json.loads(quiz.document_ids),
+        "created_at": quiz.created_at.isoformat(),
+        "question_count": len(quiz.questions),
+    } for quiz in quizzes]
+
+
+@router.delete("/quizzes/{quiz_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_quiz(
+    quiz_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    quiz = db.query(GeneratedQuiz).filter(
+        GeneratedQuiz.id == quiz_id,
+        GeneratedQuiz.user_id == user.id,
+    ).first()
+    if not quiz:
+        raise HTTPException(status_code=404, detail="Quiz not found")
+    db.delete(quiz)
+    db.commit()

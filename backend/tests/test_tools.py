@@ -113,3 +113,26 @@ def test_tool_endpoints_reject_unowned_documents():
         json={"document_ids": ids},
     )
     assert comparison.status_code == 404
+
+
+def test_quiz_history_can_be_listed_and_deleted():
+    headers, ids = authenticate_and_upload(
+        ("quiz-history.txt", "Photosynthesis converts light energy into chemical energy."),
+    )
+    quiz = client.post(
+        "/api/tools/quiz",
+        headers=headers,
+        json={"document_ids": ids, "count": 1, "difficulty": "easy", "type": "short_answer"},
+    )
+    assert quiz.status_code == 200
+    quiz_id = quiz.json()["id"]
+
+    listed = client.get("/api/tools/quizzes", headers=headers)
+    assert listed.status_code == 200
+    assert any(item["id"] == quiz_id for item in listed.json())
+
+    deleted = client.delete(f"/api/tools/quizzes/{quiz_id}", headers=headers)
+    assert deleted.status_code == 204
+
+    listed_after = client.get("/api/tools/quizzes", headers=headers)
+    assert all(item["id"] != quiz_id for item in listed_after.json())
