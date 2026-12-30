@@ -1,5 +1,6 @@
 import uuid
 import time
+import logging
 from collections import defaultdict
 
 from fastapi import FastAPI
@@ -12,6 +13,8 @@ from app.routers.documents import router as documents_router
 from app.routers.chat import router as chat_router
 from app.routers.tools import router as tools_router
 from sqlalchemy import text
+
+logger = logging.getLogger("documind.api")
 
 Base.metadata.create_all(bind=engine)
 
@@ -61,6 +64,24 @@ async def add_request_id(request, call_next):
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
+    return response
+
+
+@app.middleware("http")
+async def request_logging(request, call_next):
+    started = time.time()
+    response = await call_next(request)
+    duration_ms = round((time.time() - started) * 1000, 2)
+    logger.info(
+        "request",
+        extra={
+            "method": request.method,
+            "path": request.url.path,
+            "status": response.status_code,
+            "duration_ms": duration_ms,
+            "request_id": response.headers.get("X-Request-ID", ""),
+        },
+    )
     return response
 app.include_router(auth_router)
 app.include_router(documents_router)
