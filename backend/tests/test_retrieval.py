@@ -1,0 +1,48 @@
+from app.database import Base, SessionLocal, engine
+from app.models import Document, DocumentChunk, DocumentStatus, User
+from app.services.rag_service import keyword_search
+from app.services.auth_service import hash_password
+
+
+def setup_function():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+
+def test_keyword_retrieval_ranks_matching_chunk_first():
+    db = SessionLocal()
+    user = User(name="Retrieval User", email="retrieval@example.com", hashed_password=hash_password("secure-pass"))
+    db.add(user)
+    db.flush()
+    document = Document(
+        user_id=user.id,
+        name="Thermodynamics.txt",
+        file_type="txt",
+        file_path="uploads/test.txt",
+        size_bytes=100,
+        status=DocumentStatus.READY,
+    )
+    db.add(document)
+    db.flush()
+    db.add_all([
+        DocumentChunk(
+            document_id=document.id,
+            chunk_index=0,
+            page_number=1,
+            content="Entropy and heat are central concepts in thermodynamics.",
+        ),
+        DocumentChunk(
+            document_id=document.id,
+            chunk_index=1,
+            page_number=2,
+            content="The section discusses literary themes and fictional characters.",
+        ),
+    ])
+    db.commit()
+
+    matches = keyword_search(db, [document.id], "What is entropy in thermodynamics?", limit=2)
+
+    assert len(matches) == 1
+    assert "entropy" in matches[0]["content"].lower()
+    assert matches[0]["document_name"] == "Thermodynamics.txt"
+    db.close()
