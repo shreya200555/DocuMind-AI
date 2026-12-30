@@ -18,6 +18,7 @@ import QuizCard from './components/QuizCard'
 import ResultCard from './components/ResultCard'
 import ProfileForm from './components/ProfileForm'
 import PasswordForm from './components/PasswordForm'
+import AccountDeletion from './components/AccountDeletion'
 import { getThemePreference, setThemePreference } from './utils/themePreference'
 import { buildDocumentQuery } from './utils/documentFilters'
 import { consumeSseResponse } from './utils/sse'
@@ -527,7 +528,7 @@ function SettingsPage() {
   }
   return (
     <Page title="Settings" description="Personalise your DocuMind workspace.">
-      <div className="grid max-w-3xl gap-4"><ProfileForm /><PasswordForm /><section className="panel"><h2 className="panel-title">Appearance</h2><p className="mt-1 text-xs text-muted">Choose how DocuMind looks on this device.</p><div className="mt-4 flex gap-3"><button onClick={() => setPreference('light')} className={`theme-option ${theme === 'light' ? 'selected' : ''}`}><Sun size={17} /> Light</button><button onClick={() => setPreference('dark')} className={`theme-option ${theme === 'dark' ? 'selected' : ''}`}><Moon size={17} /> Dark</button></div></section><section className="panel"><h2 className="panel-title">AI configuration</h2><p className="mt-2 text-sm leading-6 text-muted">The backend uses <code>OPENAI_API_KEY</code> when configured. Without a key, it remains grounded through local extractive responses and clearly labels fallback behavior.</p></section></div>
+      <div className="grid max-w-3xl gap-4"><ProfileForm /><PasswordForm /><section className="panel"><h2 className="panel-title">Appearance</h2><p className="mt-1 text-xs text-muted">Choose how DocuMind looks on this device.</p><div className="mt-4 flex gap-3"><button onClick={() => setPreference('light')} className={`theme-option ${theme === 'light' ? 'selected' : ''}`}><Sun size={17} /> Light</button><button onClick={() => setPreference('dark')} className={`theme-option ${theme === 'dark' ? 'selected' : ''}`}><Moon size={17} /> Dark</button></div></section><section className="panel"><h2 className="panel-title">AI configuration</h2><p className="mt-2 text-sm leading-6 text-muted">The backend uses <code>OPENAI_API_KEY</code> when configured. Without a key, it remains grounded through local extractive responses and clearly labels fallback behavior.</p></section><AccountDeletion /></div>
     </Page>
   )
 }
