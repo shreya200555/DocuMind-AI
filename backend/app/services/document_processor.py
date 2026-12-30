@@ -76,3 +76,8 @@ def chunk_pages(pages: list[ExtractedPage]) -> list[DocumentChunk]:
                 break
             start = max(end - OVERLAP_CHARS, start + 1)
     return chunks
+
+
+def require_extractable_text(pages: list[ExtractedPage]) -> None:
+    if not any(page.text.strip() for page in pages):
+        raise ValueError("The document contains no extractable text")

@@ -9,7 +9,7 @@ from app.database import get_db
 from app.models import Document, DocumentChunk, DocumentStatus, User
 from app.routers.auth import get_current_user
 from app.schemas import DocumentResponse
-from app.services.document_processor import chunk_pages, extract_document
+from app.services.document_processor import chunk_pages, extract_document, require_extractable_text
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 ALLOWED_TYPES = {"pdf", "docx", "txt"}
@@ -40,6 +40,7 @@ def process_document(document_id: str, path: str, file_type: str) -> None:
         document.status = DocumentStatus.PROCESSING
         db.commit()
         pages = extract_document(path, file_type)
+        require_extractable_text(pages)
         chunks = chunk_pages(pages)
         document.page_count = max((page.page_number or 0 for page in pages), default=0) or None
         for chunk in chunks:

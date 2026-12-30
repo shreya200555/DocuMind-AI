@@ -3,7 +3,15 @@ from pathlib import Path
 import fitz
 from docx import Document as DocxDocument
 
-from app.services.document_processor import clean_text, chunk_pages, extract_document, ExtractedPage
+from app.services.document_processor import (
+    ExtractedPage,
+    chunk_pages,
+    clean_text,
+    extract_document,
+    require_extractable_text,
+)
+
+import pytest
 
 
 def test_clean_text_normalizes_whitespace():
@@ -66,3 +74,10 @@ def test_extract_docx_content_and_tables(tmp_path: Path):
     assert "Skills" in pages[0].text
     assert "Python" in pages[0].text
     assert "SQL" in pages[0].text
+
+
+def test_require_extractable_text_rejects_empty_pages():
+    pages = [ExtractedPage(page_number=1, text="  "), ExtractedPage(page_number=2, text="\n")]
+
+    with pytest.raises(ValueError, match="no extractable text"):
+        require_extractable_text(pages)
