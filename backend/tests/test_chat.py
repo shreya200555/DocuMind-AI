@@ -250,3 +250,29 @@ def test_rag_context_includes_named_sources_and_pages():
     assert "[Source 2: Notes.txt]" in context
     assert "Thermodynamics" in context
     assert "Entropy" in context
+
+
+def test_streaming_chat_returns_sse_fallback():
+    headers = authenticate()
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("stream.txt", BytesIO(b"Streaming entropy information."), "text/plain")},
+    )
+    document_id = upload.json()["id"]
+    conversation = client.post(
+        "/api/chat/conversations",
+        headers=headers,
+        json={"title": "Streaming", "document_ids": [document_id]},
+    )
+
+    response = client.post(
+        f"/api/chat/conversations/{conversation.json()['id']}/messages/stream",
+        headers=headers,
+        json={"question": "What is entropy?", "document_ids": [document_id]},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert '"type": "token"' in response.text
+    assert '"type": "done"' in response.text

@@ -3,11 +3,13 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from fastapi.responses import StreamingResponse
 
 from app.database import get_db
 from app.models import Conversation, Document, Message, User
 from app.routers.auth import get_current_user
 from app.services.rag_service import build_context, generate_answer, retrieve_chunks
+from app.services.rag_service import stream_answer
 from app.services.vector_store import delete_document
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
@@ -25,6 +27,84 @@ class ConversationRequest(BaseModel):
 
 class ConversationTitleRequest(BaseModel):
     title: str = Field(min_length=1, max_length=255)
+
+
+@router.post("/conversations/{conversation_id}/messages/stream")
+def stream_message(
+    conversation_id: str,
+    payload: ChatRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    conversation = db.query(Conversation).filter(
+        Conversation.id == conversation_id,
+        Conversation.user_id == user.id,
+    ).first()
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    requested_ids = set(payload.document_ids)
+    document_ids = {
+        document.id for document in db.query(Document).filter(
+            Document.user_id == user.id,
+            Document.id.in_(requested_ids),
+        ).all()
+    } if requested_ids else set(json.loads(conversation.document_ids))
+    if not document_ids:
+        raise HTTPException(status_code=400, detail="Select at least one uploaded document")
+
+    history_rows = db.query(Message).filter(
+        Message.conversation_id == conversation.id,
+    ).order_by(Message.created_at).all()
+    history = [{"role": message.role, "content": message.content} for message in history_rows]
+    matches = retrieve_chunks(db, user.id, sorted(document_ids), payload.question)
+    context = build_context(matches)
+    citations = [{
+        "document_id": match["document_id"],
+        "document_name": match["document_name"],
+        "page_number": match["page_number"],
+        "passage": match["content"][:500],
+    } for match in matches]
+
+    user_message = Message(
+        conversation_id=conversation.id,
+        role="user",
+        content=payload.question,
+        citations="[]",
+    )
+    db.add(user_message)
+    db.commit()
+
+    answer_parts = []
+    conversation_id_value = conversation.id
+    document_id_values = sorted(document_ids)
+    user_id_value = user.id
+
+    def events():
+        from app.database import SessionLocal
+
+        stream_db = SessionLocal()
+        for part in stream_answer(payload.question, context, history):
+            answer_parts.append(part)
+            yield f"data: {json.dumps({'type': 'token', 'text': part})}\n\n"
+        stream_conversation = stream_db.query(Conversation).filter(
+            Conversation.id == conversation_id_value,
+            Conversation.user_id == user_id_value,
+        ).first()
+        assistant_message = Message(
+            conversation_id=conversation_id_value,
+            role="assistant",
+            content="".join(answer_parts),
+            citations=json.dumps(citations),
+        )
+        stream_db.add(assistant_message)
+        if stream_conversation:
+            stream_conversation.document_ids = json.dumps(document_id_values)
+        stream_db.commit()
+        stream_db.close()
+        yield f"data: {json.dumps({'type': 'done', 'citations': citations})}\n\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream")
 
 
 @router.post("/conversations")

@@ -98,3 +98,48 @@ def generate_answer(question: str, context: str, history: list[dict]) -> str:
     })
     response = client.chat.completions.create(model=settings.openai_model, messages=messages, temperature=0.2)
     return response.choices[0].message.content or "I could not generate an answer from the available context."
+
+
+def build_answer_messages(question: str, context: str, history: list[dict]) -> list[dict]:
+    messages = [{
+        "role": "system",
+        "content": (
+            "You are DocuMind AI. Answer only from the supplied document context. "
+            "Do not invent facts. If the context does not contain the answer, state that clearly. "
+            "Use Markdown and cite supporting sources as [Source N]."
+        ),
+    }]
+    for item in history[-6:]:
+        messages.append({"role": item["role"], "content": item["content"]})
+    messages.append({
+        "role": "user",
+        "content": f"Document context:\n{context}\n\nQuestion:\n{question}",
+    })
+    return messages
+
+
+def stream_answer(question: str, context: str, history: list[dict]):
+    if not context.strip():
+        yield "I could not find relevant information in the selected documents. "
+        yield "Please rephrase the question or select a different document."
+        return
+    if not settings.openai_api_key:
+        yield "Based only on the selected documents:\n\n"
+        yield context[:4000]
+        yield "\n\nConfigure an OPENAI_API_KEY for fully synthesized prose."
+        return
+
+    client = OpenAI(api_key=settings.openai_api_key)
+    try:
+        stream = client.chat.completions.create(
+            model=settings.openai_model,
+            messages=build_answer_messages(question, context, history),
+            temperature=0.2,
+            stream=True,
+        )
+        for chunk in stream:
+            text = chunk.choices[0].delta.content if chunk.choices else None
+            if text:
+                yield text
+    except Exception as exc:
+        yield f"\n\nThe answer stream was interrupted: {exc}"
