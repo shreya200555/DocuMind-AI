@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
@@ -10,6 +11,7 @@ from app.models import Document, DocumentChunk, DocumentStatus, User
 from app.routers.auth import get_current_user
 from app.schemas import DocumentResponse
 from app.services.document_processor import chunk_pages, extract_document, require_extractable_text
+from app.services.processing_jobs import run_with_retries
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 ALLOWED_TYPES = {"pdf", "docx", "txt"}
@@ -41,8 +43,11 @@ def process_document(document_id: str, path: str, file_type: str) -> None:
         if not document:
             return
         document.status = DocumentStatus.PROCESSING
+        document.started_at = datetime.utcnow()
+        document.finished_at = None
+        document.error = None
         db.commit()
-        pages = extract_document(path, file_type)
+        pages = run_with_retries(lambda: extract_document(path, file_type), max_attempts=3)
         require_extractable_text(pages)
         chunks = chunk_pages(pages)
         document.page_count = max((page.page_number or 0 for page in pages), default=0) or None
@@ -54,6 +59,7 @@ def process_document(document_id: str, path: str, file_type: str) -> None:
                 content=chunk.content,
             ))
         document.status = DocumentStatus.READY
+        document.finished_at = datetime.utcnow()
         db.commit()
         try:
             from app.services.vector_store import add_document_chunks
@@ -75,6 +81,8 @@ def process_document(document_id: str, path: str, file_type: str) -> None:
         if "document" in locals() and document:
             document.status = DocumentStatus.FAILED
             document.error = str(exc)
+            document.retry_count = (document.retry_count or 0) + 1
+            document.finished_at = datetime.utcnow()
             db.commit()
     finally:
         db.close()
