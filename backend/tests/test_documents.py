@@ -152,3 +152,29 @@ def test_list_documents_supports_sorting():
     assert by_size.status_code == 200
     sizes = [item["size_bytes"] for item in by_size.json()]
     assert sizes == sorted(sizes, reverse=True)
+
+
+def test_list_documents_supports_bounded_pagination():
+    headers = authenticate()
+    for index in range(3):
+        response = client.post(
+            "/api/documents/upload",
+            headers=headers,
+            files={"file": (f"page-{index}.txt", BytesIO(f"Document {index}".encode()), "text/plain")},
+        )
+        assert response.status_code == 202
+
+    first_page = client.get(
+        "/api/documents",
+        headers=headers,
+        params={"limit": 2, "offset": 0, "sort_by": "name", "order": "asc"},
+    )
+    second_page = client.get(
+        "/api/documents",
+        headers=headers,
+        params={"limit": 2, "offset": 2, "sort_by": "name", "order": "asc"},
+    )
+    assert first_page.status_code == 200
+    assert second_page.status_code == 200
+    assert len(first_page.json()) == 2
+    assert len(second_page.json()) == 1
