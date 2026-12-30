@@ -71,3 +71,28 @@ def test_invalid_bearer_token_is_rejected():
 
     assert response.status_code == 401
 
+
+def test_authenticated_user_can_change_password():
+    client.post(
+        "/api/auth/register",
+        json={"name": "Password User", "email": "password@example.com", "password": "secure-pass"},
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "password@example.com", "password": "secure-pass"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    changed = client.post(
+        "/api/auth/change-password",
+        headers=headers,
+        json={"current_password": "secure-pass", "new_password": "new-secure-pass"},
+    )
+    assert changed.status_code == 200
+
+    relogin = client.post(
+        "/api/auth/login",
+        json={"email": "password@example.com", "password": "new-secure-pass"},
+    )
+    assert relogin.status_code == 200
+
