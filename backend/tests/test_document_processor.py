@@ -105,3 +105,9 @@ def test_validate_upload_signature_rejects_mismatches():
     assert validate_upload_signature("docx", b"PK\x03\x04")
     assert validate_upload_signature("txt", b"Plain text")
     assert not validate_upload_signature("pdf", b"plain text")
+
+
+def test_ocr_page_returns_empty_when_disabled(monkeypatch):
+    monkeypatch.setattr(processor.settings, "ocr_enabled", False)
+
+    assert processor.ocr_page(object()) == ""
