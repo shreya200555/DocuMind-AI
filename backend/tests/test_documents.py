@@ -236,3 +236,29 @@ def test_owned_document_can_be_reprocessed():
     )
     assert reprocessed.status_code == 202
     assert reprocessed.json()["retry_count"] >= 1
+
+
+def test_cross_user_reprocessing_is_rejected():
+    owner_headers = authenticate()
+    upload = client.post(
+        "/api/documents/upload",
+        headers=owner_headers,
+        files={"file": ("owner-reprocess.txt", BytesIO(b"Private reprocessing content."), "text/plain")},
+    )
+    document_id = upload.json()["id"]
+
+    client.post(
+        "/api/auth/register",
+        json={"name": "Other Reprocess", "email": "other-reprocess@example.com", "password": "secure-pass"},
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "other-reprocess@example.com", "password": "secure-pass"},
+    )
+    other_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    response = client.post(
+        f"/api/documents/{document_id}/reprocess",
+        headers=other_headers,
+    )
+    assert response.status_code == 404
