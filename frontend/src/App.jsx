@@ -11,6 +11,7 @@ import { api } from './api'
 import Logo from './components/Logo'
 import DocumentCard from './components/DocumentCard'
 import SearchBox from './components/SearchBox'
+import { buildDocumentQuery } from './utils/documentFilters'
 
 const navigation = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -270,14 +271,36 @@ function Dashboard() {
 function LibraryPage() {
   const [documents, setDocuments] = useState([])
   const [query, setQuery] = useState('')
-  async function load() { try { setDocuments(await api('/api/documents')) } catch { setDocuments([]) } }
-  useEffect(() => { load(); const interval = setInterval(load, 4000); return () => clearInterval(interval) }, [])
+  const [fileType, setFileType] = useState('')
+  const [status, setStatus] = useState('')
+  const [sortBy, setSortBy] = useState('created_at')
+  const [order, setOrder] = useState('desc')
+  async function load() {
+    try {
+      const filters = buildDocumentQuery({ search: query, fileType, status, sortBy, order })
+      setDocuments(await api(`/api/documents?${filters}`))
+    } catch { setDocuments([]) }
+  }
+  useEffect(() => { load(); const interval = setInterval(load, 4000); return () => clearInterval(interval) }, [query, fileType, status, sortBy, order])
   async function remove(id) { await api(`/api/documents/${id}`, { method: 'DELETE' }); load() }
-  const filtered = documents.filter(doc => doc.name.toLowerCase().includes(query.toLowerCase()))
   return (
     <Page title="Document library" description="Organise and manage everything you’ve uploaded." action={<label className="primary-button cursor-pointer"><Plus size={16} /> Upload<input type="file" multiple accept=".pdf,.docx,.txt" className="hidden" onChange={async e => { for (const file of e.target.files) { const form = new FormData(); form.append('file', file); await api('/api/documents/upload', { method: 'POST', body: form }) }; load() }} /></label>}>
-      <div className="mb-5 flex items-center gap-3"><SearchBox value={query} onChange={setQuery} placeholder="Search documents" label="Search documents" /></div>
-      {filtered.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(doc => <DocumentCard key={doc.id} document={doc} onDelete={remove} />)}</div> : <EmptyState icon={Library} title="No documents found" text="Upload a PDF, DOCX or TXT file to start." />}
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <SearchBox value={query} onChange={setQuery} placeholder="Search documents" label="Search documents" />
+        <select className="library-select" value={fileType} onChange={e => setFileType(e.target.value)} aria-label="Filter by file type">
+          <option value="">All types</option><option value="pdf">PDF</option><option value="docx">DOCX</option><option value="txt">TXT</option>
+        </select>
+        <select className="library-select" value={status} onChange={e => setStatus(e.target.value)} aria-label="Filter by processing status">
+          <option value="">All statuses</option><option value="uploading">Uploading</option><option value="processing">Processing</option><option value="ready">Ready</option><option value="failed">Failed</option>
+        </select>
+        <select className="library-select" value={sortBy} onChange={e => setSortBy(e.target.value)} aria-label="Sort documents by">
+          <option value="created_at">Newest</option><option value="name">Name</option><option value="size_bytes">Size</option><option value="file_type">Type</option>
+        </select>
+        <button className="library-select" onClick={() => setOrder(value => value === 'asc' ? 'desc' : 'asc')} aria-label={`Sort ${order === 'asc' ? 'descending' : 'ascending'}`}>
+          {order === 'asc' ? 'Ascending' : 'Descending'}
+        </button>
+      </div>
+      {documents.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{documents.map(doc => <DocumentCard key={doc.id} document={doc} onDelete={remove} />)}</div> : <EmptyState icon={Library} title="No documents found" text="Upload a PDF, DOCX or TXT file to start." />}
     </Page>
   )
 }
