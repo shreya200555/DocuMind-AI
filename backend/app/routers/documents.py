@@ -228,6 +228,33 @@ def list_document_chunks(
     } for chunk in chunks]
 
 
+@router.post("/{document_id}/reprocess", response_model=DocumentResponse, status_code=status.HTTP_202_ACCEPTED)
+def reprocess_document(
+    document_id: str,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    document = db.query(Document).filter(
+        Document.id == document_id,
+        Document.user_id == user.id,
+    ).first()
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if not Path(document.file_path).exists():
+        raise HTTPException(status_code=409, detail="The uploaded file is no longer available")
+
+    document.status = DocumentStatus.UPLOADING
+    document.error = None
+    document.started_at = None
+    document.finished_at = None
+    document.retry_count = (document.retry_count or 0) + 1
+    db.commit()
+    db.refresh(document)
+    background_tasks.add_task(process_document, document.id, document.file_path, document.file_type)
+    return document_response(document)
+
+
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(
     document_id: str,

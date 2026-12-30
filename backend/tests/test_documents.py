@@ -218,3 +218,20 @@ def test_owned_document_chunks_are_page_aware_and_bounded():
     assert chunks.status_code == 200
     assert len(chunks.json()) <= 2
     assert chunks.json()[0]["chunk_index"] == 0
+
+
+def test_owned_document_can_be_reprocessed():
+    headers = authenticate()
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("reprocess.txt", BytesIO(b"Reprocessable document content."), "text/plain")},
+    )
+    document_id = upload.json()["id"]
+
+    reprocessed = client.post(
+        f"/api/documents/{document_id}/reprocess",
+        headers=headers,
+    )
+    assert reprocessed.status_code == 202
+    assert reprocessed.json()["retry_count"] >= 1
