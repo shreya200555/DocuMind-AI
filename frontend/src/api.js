@@ -4,6 +4,25 @@ export function token() {
   return localStorage.getItem('documind_token')
 }
 
+export function shouldRetryStatus(status) {
+  return [502, 503, 504].includes(status)
+}
+
+export async function fetchWithRetry(fetchFunction, url, options = {}, retries = 2) {
+  let lastError
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      const response = await fetchFunction(url, options)
+      if (shouldRetryStatus(response.status) && attempt < retries) continue
+      return response
+    } catch (error) {
+      lastError = error
+      if (attempt === retries) throw error
+    }
+  }
+  throw lastError
+}
+
 export async function api(path, options = {}) {
   const headers = new Headers(options.headers || {})
   if (token()) headers.set('Authorization', `Bearer ${token()}`)
