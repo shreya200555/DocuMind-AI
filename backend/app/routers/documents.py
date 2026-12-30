@@ -192,6 +192,31 @@ def preview_document(
     }
 
 
+@router.get("/{document_id}/chunks")
+def list_document_chunks(
+    document_id: str,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    document = db.query(Document).filter(
+        Document.id == document_id,
+        Document.user_id == user.id,
+    ).first()
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+    chunks = db.query(DocumentChunk).filter(
+        DocumentChunk.document_id == document.id,
+    ).order_by(DocumentChunk.chunk_index).limit(limit).offset(offset).all()
+    return [{
+        "id": chunk.id,
+        "chunk_index": chunk.chunk_index,
+        "page_number": chunk.page_number,
+        "content": chunk.content,
+    } for chunk in chunks]
+
+
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(
     document_id: str,

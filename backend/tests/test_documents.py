@@ -198,3 +198,22 @@ def test_owned_document_preview_returns_text_metadata():
     assert preview.json()["name"] == "preview.txt"
     assert "Previewable document content" in preview.json()["preview"]
     assert preview.json()["chunk_count"] >= 1
+
+
+def test_owned_document_chunks_are_page_aware_and_bounded():
+    headers = authenticate()
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("chunks.txt", BytesIO(("Chunk content. " * 220).encode()), "text/plain")},
+    )
+    document_id = upload.json()["id"]
+
+    chunks = client.get(
+        f"/api/documents/{document_id}/chunks",
+        headers=headers,
+        params={"limit": 2, "offset": 0},
+    )
+    assert chunks.status_code == 200
+    assert len(chunks.json()) <= 2
+    assert chunks.json()[0]["chunk_index"] == 0
