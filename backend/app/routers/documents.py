@@ -77,6 +77,7 @@ def process_document(document_id: str, path: str, file_type: str) -> None:
                     "document_name": document.name,
                     "page_number": chunk.page_number,
                     "content": chunk.content,
+                    "file_type": document.file_type,
                 }
                 for chunk in stored_chunks
             ])

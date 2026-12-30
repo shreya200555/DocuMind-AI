@@ -22,6 +22,19 @@ def collection_name(user_id: str) -> str:
     return f"user_{safe[:50]}"
 
 
+def build_metadata_filter(document_ids: list[str], file_types: list[str] | None = None, page_min: int | None = None, page_max: int | None = None) -> dict:
+    conditions = [{"document_id": {"$in": document_ids}}]
+    if file_types:
+        conditions.append({"file_type": {"$in": file_types}})
+    if page_min is not None:
+        conditions.append({"page_number": {"$gte": page_min}})
+    if page_max is not None:
+        conditions.append({"page_number": {"$lte": page_max}})
+    if len(conditions) == 1:
+        return conditions[0]
+    return {"$and": conditions}
+
+
 def add_document_chunks(user_id: str, chunks: list[dict]) -> None:
     if not chunks:
         return
@@ -39,11 +52,20 @@ def add_document_chunks(user_id: str, chunks: list[dict]) -> None:
             "document_id": chunk["document_id"],
             "document_name": chunk["document_name"],
             "page_number": chunk["page_number"] if chunk["page_number"] is not None else 0,
+            "file_type": chunk.get("file_type", ""),
         } for chunk in chunks],
     )
 
 
-def search_chunks(user_id: str, query: str, document_ids: list[str], limit: int = 8) -> list[dict]:
+def search_chunks(
+    user_id: str,
+    query: str,
+    document_ids: list[str],
+    limit: int = 8,
+    file_types: list[str] | None = None,
+    page_min: int | None = None,
+    page_max: int | None = None,
+) -> list[dict]:
     if not document_ids:
         return []
     model = get_embedding_model()
@@ -52,7 +74,7 @@ def search_chunks(user_id: str, query: str, document_ids: list[str], limit: int 
     result = collection.query(
         query_embeddings=query_embedding,
         n_results=min(limit, max(len(document_ids), 1) * 4),
-        where={"document_id": {"$in": document_ids}},
+        where=build_metadata_filter(document_ids, file_types, page_min, page_max),
         include=["documents", "metadatas", "distances"],
     )
     matches = []
