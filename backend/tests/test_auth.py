@@ -129,3 +129,24 @@ def test_authentication_rate_limit_rejects_abuse():
         )
     assert response.status_code == 429
 
+
+def test_authenticated_user_can_delete_account():
+    client.post(
+        "/api/auth/register",
+        json={"name": "Delete User", "email": "delete@example.com", "password": "secure-pass"},
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "delete@example.com", "password": "secure-pass"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    deleted = client.delete("/api/auth/me", headers=headers)
+    assert deleted.status_code == 204
+
+    relogin = client.post(
+        "/api/auth/login",
+        json={"email": "delete@example.com", "password": "secure-pass"},
+    )
+    assert relogin.status_code == 401
+

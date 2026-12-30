@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pathlib import Path
 from jose import JWTError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import User
+from app.models import Conversation, Document, GeneratedQuiz, User
 from app.schemas import LoginRequest, PasswordChangeRequest, RegisterRequest, TokenResponse, UserResponse, UserUpdateRequest
 from app.services.auth_service import create_access_token, decode_access_token, hash_password, verify_password
 
@@ -74,4 +75,26 @@ def update_profile(
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    from app.services.vector_store import delete_document
+
+    documents = db.query(Document).filter(Document.user_id == user.id).all()
+    for document in documents:
+        delete_document(user.id, document.id)
+        Path(document.file_path).unlink(missing_ok=True)
+        db.delete(document)
+
+    for conversation in db.query(Conversation).filter(Conversation.user_id == user.id).all():
+        db.delete(conversation)
+    for quiz in db.query(GeneratedQuiz).filter(GeneratedQuiz.user_id == user.id).all():
+        db.delete(quiz)
+    db.flush()
+    db.delete(user)
+    db.commit()
 
