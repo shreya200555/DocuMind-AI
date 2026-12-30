@@ -13,3 +13,10 @@ test('registration action navigates to account creation', async ({ page }) => {
   await expect(page).toHaveURL(/\/register$/)
   await expect(page.getByRole('heading', { name: 'Create your workspace' })).toBeVisible()
 })
+
+test('login action exposes email and password fields', async ({ page }) => {
+  await page.goto('/login')
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  await expect(page.getByLabel('Email')).toBeVisible()
+  await expect(page.getByLabel('Password')).toBeVisible()
+})
