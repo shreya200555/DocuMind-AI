@@ -23,6 +23,12 @@ def test_health():
     assert response.headers["x-content-type-options"] == "nosniff"
 
 
+def test_readiness_probe():
+    response = client.get("/api/readyz")
+    assert response.status_code == 200
+    assert response.json()["ready"] is True
+
+
 def test_register_login_and_me():
     registered = client.post(
         "/api/auth/register",

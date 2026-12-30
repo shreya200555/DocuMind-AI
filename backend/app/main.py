@@ -103,3 +103,13 @@ def health():
         "database": database_status,
     }
 
+
+@app.get("/api/readyz")
+def readiness():
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        return {"ready": True}
+    except Exception:
+        return {"ready": False}
+
