@@ -59,3 +59,12 @@ Shared components cover document cards, search, uploads, citations, result panel
 - Vector collections are partitioned by user.
 - Upload types and sizes are validated.
 - Files and database rows are removed together during deletion.
+
+## Advanced processing
+
+- Scanned PDF pages use OCR when embedded text is empty.
+- OCR failures leave a page unindexed rather than crashing the document job.
+- Processing jobs record start, finish, retry, and error state.
+- Retryable extraction failures run through a bounded retry helper.
+- Chat can stream Server-Sent Events and persist the completed assistant message.
+- Retrieval supports document and page metadata constraints plus lexical reranking.
