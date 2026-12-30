@@ -167,3 +167,29 @@ def test_conversation_owner_can_rename_history():
     )
     assert renamed.status_code == 200
     assert renamed.json()["title"] == "Thermodynamics review"
+
+
+def test_conversation_history_supports_bounded_pagination():
+    headers = authenticate()
+    for index in range(3):
+        response = client.post(
+            "/api/chat/conversations",
+            headers=headers,
+            json={"title": f"Conversation {index}", "document_ids": []},
+        )
+        assert response.status_code == 200
+
+    first = client.get(
+        "/api/chat/conversations",
+        headers=headers,
+        params={"limit": 2, "offset": 0},
+    )
+    second = client.get(
+        "/api/chat/conversations",
+        headers=headers,
+        params={"limit": 2, "offset": 2},
+    )
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert len(first.json()) == 2
+    assert len(second.json()) == 1

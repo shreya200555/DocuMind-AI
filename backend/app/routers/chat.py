@@ -1,6 +1,6 @@
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -57,10 +57,14 @@ def create_conversation(
 
 @router.get("/conversations")
 def list_conversations(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    conversations = db.query(Conversation).filter(Conversation.user_id == user.id).order_by(Conversation.created_at.desc()).all()
+    conversations = db.query(Conversation).filter(
+        Conversation.user_id == user.id,
+    ).order_by(Conversation.created_at.desc()).limit(limit).offset(offset).all()
     return [{
         "id": conversation.id,
         "title": conversation.title,
