@@ -115,3 +115,31 @@ def test_conversation_isolation_between_users():
 
     assert read_response.status_code == 404
     assert message_response.status_code == 404
+
+
+def test_conversation_owner_can_delete_history():
+    headers = authenticate()
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("chat-delete.txt", BytesIO(b"Document text"), "text/plain")},
+    )
+    document_id = upload.json()["id"]
+    conversation = client.post(
+        "/api/chat/conversations",
+        headers=headers,
+        json={"title": "Temporary", "document_ids": [document_id]},
+    )
+    conversation_id = conversation.json()["id"]
+
+    deleted = client.delete(
+        f"/api/chat/conversations/{conversation_id}",
+        headers=headers,
+    )
+    assert deleted.status_code == 204
+
+    read = client.get(
+        f"/api/chat/conversations/{conversation_id}",
+        headers=headers,
+    )
+    assert read.status_code == 404
