@@ -96,13 +96,19 @@ def rerank_matches(matches: list[dict], query: str, limit: int = 8) -> list[dict
     return [match for _, match in ranked[:limit]]
 
 
-def build_context(matches: list[dict]) -> str:
+def build_context(matches: list[dict], max_chars: int = 12000) -> str:
     sections = []
+    used = 0
     for index, match in enumerate(matches, start=1):
         page = f", page {match['page_number']}" if match["page_number"] else ""
-        sections.append(
-            f"[Source {index}: {match['document_name']}{page}]\n{match['content']}"
-        )
+        section = f"[Source {index}: {match['document_name']}{page}]\n{match['content']}"
+        if used + len(section) > max_chars:
+            remaining = max_chars - used
+            if remaining > 100:
+                sections.append(section[:remaining])
+            break
+        sections.append(section)
+        used += len(section) + 2
     return "\n\n".join(sections)
 
 

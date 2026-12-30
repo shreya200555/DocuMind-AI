@@ -2,7 +2,7 @@ from app.database import Base, SessionLocal, engine
 from app.models import Document, DocumentChunk, DocumentStatus, User
 from app.services.rag_service import keyword_search
 from app.services.rag_service import rerank_matches
-from app.services.rag_service import deduplicate_citations
+from app.services.rag_service import deduplicate_citations, build_context
 from app.services.vector_store import build_metadata_filter
 from app.services.auth_service import hash_password
 
@@ -93,3 +93,13 @@ def test_deduplicate_citations_removes_repeated_sources():
     unique = deduplicate_citations(citations)
 
     assert len(unique) == 2
+
+
+def test_build_context_respects_character_budget():
+    context = build_context([
+        {"document_name": "A.txt", "page_number": 1, "content": "A" * 500},
+        {"document_name": "B.txt", "page_number": 2, "content": "B" * 500},
+    ], max_chars=300)
+
+    assert len(context) <= 300
+    assert "[Source 1:" in context
