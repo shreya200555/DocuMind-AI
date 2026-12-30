@@ -5,12 +5,13 @@ import {
   Archive, ArrowLeft, ArrowUp, BarChart3, Brain, Check, ChevronDown,
   CircleHelp, FileText, Github, LayoutDashboard, Library, LogOut,
   Menu, Moon, Plus, Search, Send, Settings, Sparkles, Sun,
-  UploadCloud, UserRound, X,
+  UserRound, X,
 } from 'lucide-react'
 import { api } from './api'
 import Logo from './components/Logo'
 import DocumentCard from './components/DocumentCard'
 import SearchBox from './components/SearchBox'
+import UploadArea from './components/UploadArea'
 import { buildDocumentQuery } from './utils/documentFilters'
 
 const navigation = [
@@ -205,39 +206,6 @@ function Page({ title, description, children, action }) {
   )
 }
 
-function UploadArea({ compact = false, onUploaded }) {
-  const input = useRef(null)
-  const [drag, setDrag] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  async function upload(files) {
-    if (!files?.length) return
-    setBusy(true); setError('')
-    try {
-      for (const file of files) {
-        const form = new FormData()
-        form.append('file', file)
-        await api('/api/documents/upload', { method: 'POST', body: form })
-      }
-      onUploaded?.()
-    } catch (err) { setError(err.message) } finally { setBusy(false) }
-  }
-
-  return (
-    <div
-      onDragOver={e => { e.preventDefault(); setDrag(true) }}
-      onDragLeave={() => setDrag(false)}
-      onDrop={e => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files) }}
-      className={`upload-area ${drag ? 'dragging' : ''} ${compact ? 'py-6' : 'py-10'}`}
-    >
-      <input ref={input} type="file" multiple accept=".pdf,.docx,.txt" className="hidden" onChange={e => upload(e.target.files)} />
-      <button className="grid h-12 w-12 place-items-center rounded-2xl bg-lavenderSoft text-lavender" onClick={() => input.current?.click()}><UploadCloud size={21} /></button>
-      <div className="ml-4 text-left"><p className="text-sm font-bold">{busy ? 'Uploading documents…' : 'Drop documents here'}</p><p className="mt-1 text-xs text-muted">PDF, DOCX or TXT · up to 25 MB</p></div>
-      {error && <p className="ml-auto text-xs text-red-500">{error}</p>}
-    </div>
-  )
-}
 
 function Dashboard() {
   const [documents, setDocuments] = useState([])
