@@ -262,3 +262,14 @@ def test_cross_user_reprocessing_is_rejected():
         headers=other_headers,
     )
     assert response.status_code == 404
+
+
+def test_upload_filename_is_sanitized():
+    headers = authenticate()
+    response = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("../../private.txt", BytesIO(b"Sanitized filename content"), "text/plain")},
+    )
+    assert response.status_code == 202
+    assert response.json()["name"] == "private.txt"
