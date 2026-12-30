@@ -198,6 +198,7 @@ function Shell() {
           <Route path="/resume" element={<ResumePage />} />
           <Route path="/compare" element={<ComparePage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<Page title="Page not found" description="This workspace page does not exist."><EmptyState icon={LayoutDashboard} title="Nothing here" text="Return to Overview from the navigation." /></Page>} />
         </Routes>
       </main>
     </div>
