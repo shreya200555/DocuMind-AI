@@ -10,6 +10,7 @@ from app.services.document_processor import (
     clean_text,
     extract_document,
     require_extractable_text,
+    validate_upload_signature,
 )
 
 import pytest
@@ -97,3 +98,10 @@ def test_scanned_pdf_uses_ocr_fallback_with_page_number(tmp_path: Path, monkeypa
     assert len(pages) == 1
     assert pages[0].page_number == 1
     assert pages[0].text == "Scanned thermodynamics text"
+
+
+def test_validate_upload_signature_rejects_mismatches():
+    assert validate_upload_signature("pdf", b"%PDF-1.7")
+    assert validate_upload_signature("docx", b"PK\x03\x04")
+    assert validate_upload_signature("txt", b"Plain text")
+    assert not validate_upload_signature("pdf", b"plain text")

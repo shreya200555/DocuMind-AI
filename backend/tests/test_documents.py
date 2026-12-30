@@ -126,7 +126,7 @@ def test_list_documents_supports_sorting():
     uploads = [
         ("zeta.txt", b"A" * 40),
         ("alpha.txt", b"B" * 20),
-        ("middle.docx", b"C" * 30),
+        ("middle.docx", b"PK\x03\x04" + b"C" * 30),
     ]
     for name, content in uploads:
         response = client.post(

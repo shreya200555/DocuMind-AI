@@ -10,7 +10,12 @@ from app.database import get_db
 from app.models import Document, DocumentChunk, DocumentStatus, User
 from app.routers.auth import get_current_user
 from app.schemas import DocumentResponse
-from app.services.document_processor import chunk_pages, extract_document, require_extractable_text
+from app.services.document_processor import (
+    chunk_pages,
+    extract_document,
+    require_extractable_text,
+    validate_upload_signature,
+)
 from app.services.processing_jobs import run_with_retries
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -135,7 +140,17 @@ async def upload_document(
     stored_path = upload_dir / f"{uuid.uuid4()}.{suffix}"
 
     size = 0
+    first_chunk = await file.read(1024 * 1024)
+    if not validate_upload_signature(suffix, first_chunk):
+        raise HTTPException(status_code=400, detail="The file content does not match the selected format")
     with stored_path.open("wb") as destination:
+        if first_chunk:
+            size = len(first_chunk)
+            if size > MAX_SIZE_BYTES:
+                destination.close()
+                stored_path.unlink(missing_ok=True)
+                raise HTTPException(status_code=413, detail="Document exceeds the 25 MB upload limit")
+            destination.write(first_chunk)
         while chunk := await file.read(1024 * 1024):
             size += len(chunk)
             if size > MAX_SIZE_BYTES:

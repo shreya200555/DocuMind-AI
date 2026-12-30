@@ -103,3 +103,14 @@ def chunk_pages(pages: list[ExtractedPage]) -> list[DocumentChunk]:
 def require_extractable_text(pages: list[ExtractedPage]) -> None:
     if not any(page.text.strip() for page in pages):
         raise ValueError("The document contains no extractable text")
+
+
+def validate_upload_signature(file_type: str, header: bytes) -> bool:
+    suffix = file_type.lower().lstrip(".")
+    if suffix == "pdf":
+        return header.startswith(b"%PDF-")
+    if suffix == "docx":
+        return header.startswith(b"PK\x03\x04")
+    if suffix == "txt":
+        return b"\x00" not in header
+    return False
