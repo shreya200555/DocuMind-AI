@@ -14,6 +14,7 @@ import SearchBox from './components/SearchBox'
 import UploadArea from './components/UploadArea'
 import CitationCard from './components/CitationCard'
 import DocumentPreview from './components/DocumentPreview'
+import QuizCard from './components/QuizCard'
 import { buildDocumentQuery } from './utils/documentFilters'
 
 const navigation = [
@@ -403,15 +404,29 @@ function QuizPage() {
   const [type, setType] = useState('multiple_choice')
   const [quiz, setQuiz] = useState(null)
   const [busy, setBusy] = useState(false)
-  useEffect(() => { api('/api/documents').then(docs => setDocuments(docs.filter(doc => doc.status === 'ready'))).catch(() => {}) }, [])
+  const [history, setHistory] = useState([])
+  async function loadHistory() {
+    try { setHistory(await api('/api/tools/quizzes')) } catch { setHistory([]) }
+  }
+  useEffect(() => {
+    api('/api/documents').then(docs => setDocuments(docs.filter(doc => doc.status === 'ready'))).catch(() => {})
+    loadHistory()
+  }, [])
+  async function openQuiz(id) {
+    try { setQuiz(await api(`/api/tools/quizzes/${id}`)) } catch {}
+  }
+  async function removeQuiz(id) {
+    await api(`/api/tools/quizzes/${id}`, { method: 'DELETE' })
+    loadHistory()
+  }
   async function generate() {
     if (!selected.length) return
     setBusy(true)
     try { setQuiz(await api('/api/tools/quiz', { method: 'POST', body: JSON.stringify({ document_ids: selected, count, difficulty, type }) })) } finally { setBusy(false) }
   }
   return (
-    <Page title="Quiz studio" description="Turn documents into focused practice assessments." action={quiz && <button className="secondary-button" onClick={() => setQuiz(null)}>Create another</button>}>
-      {!quiz ? <div className="grid gap-5 lg:grid-cols-[320px_1fr]"><aside className="panel"><h2 className="panel-title">Configure quiz</h2><DocumentSelector documents={documents} selected={selected} setSelected={setSelected} /><label className="field mt-5">Difficulty<select value={difficulty} onChange={e => setDifficulty(e.target.value)}><option>easy</option><option>medium</option><option>hard</option></select></label><label className="field mt-4">Question type<select value={type} onChange={e => setType(e.target.value)}><option value="multiple_choice">Multiple choice</option><option value="true_false">True / false</option><option value="short_answer">Short answer</option><option value="long_answer">Long answer</option><option value="mixed">Mixed</option></select></label><label className="field mt-4">Number of questions<input type="number" min="1" max="50" value={count} onChange={e => setCount(Number(e.target.value))} /></label><button disabled={!selected.length || busy} className="primary-button mt-5 w-full" onClick={generate}><Sparkles size={16} />{busy ? 'Generating…' : 'Generate quiz'}</button></aside><div className="panel min-h-96"><EmptyState icon={CircleHelp} title="Ready to test" text="Choose sources and configure your assessment." /></div></div> :
+    <Page title="Quiz studio" description="Turn documents into focused practice assessments." action={quiz && <button className="secondary-button" onClick={() => { setQuiz(null); loadHistory() }}>Create another</button>}>
+      {!quiz ? <><div className="grid gap-5 lg:grid-cols-[320px_1fr]"><aside className="panel"><h2 className="panel-title">Configure quiz</h2><DocumentSelector documents={documents} selected={selected} setSelected={setSelected} /><label className="field mt-5">Difficulty<select value={difficulty} onChange={e => setDifficulty(e.target.value)}><option>easy</option><option>medium</option><option>hard</option></select></label><label className="field mt-4">Question type<select value={type} onChange={e => setType(e.target.value)}><option value="multiple_choice">Multiple choice</option><option value="true_false">True / false</option><option value="short_answer">Short answer</option><option value="long_answer">Long answer</option><option value="mixed">Mixed</option></select></label><label className="field mt-4">Number of questions<input type="number" min="1" max="50" value={count} onChange={e => setCount(Number(e.target.value))} /></label><button disabled={!selected.length || busy} className="primary-button mt-5 w-full" onClick={generate}><Sparkles size={16} />{busy ? 'Generating…' : 'Generate quiz'}</button></aside><div className="panel min-h-96"><EmptyState icon={CircleHelp} title="Ready to test" text="Choose sources and configure your assessment." /></div></div>{history.length > 0 && <div className="mt-7"><h2 className="mb-3 text-sm font-bold">Saved quizzes</h2><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{history.map(item => <QuizCard key={item.id} quiz={item} onOpen={openQuiz} onDelete={removeQuiz} />)}</div></div>}</> :
         <div className="grid gap-5 lg:grid-cols-[220px_1fr]"><aside className="panel h-fit"><p className="text-xs text-muted">Assessment</p><h2 className="mt-1 text-lg font-bold">{quiz.title}</h2><p className="mt-4 text-xs text-muted">{quiz.questions.length} questions</p></aside><div className="space-y-3">{quiz.questions.map((item, index) => <article key={item.id} className="panel"><div className="flex gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-lavenderSoft text-xs font-bold text-lavender">{index + 1}</span><div><p className="text-sm font-bold">{item.question}</p>{item.options?.length > 0 && <div className="mt-3 grid gap-2 sm:grid-cols-2">{item.options.map((option, i) => <span key={i} className="rounded-xl border border-black/[0.07] px-3 py-2 text-xs dark:border-white/10">{option}</span>)}</div>}<details className="mt-3 text-xs text-muted"><summary className="cursor-pointer font-bold text-lavender">Reveal answer</summary><p className="mt-2">{item.correct_answer}</p></details></div></div></article>)}</div></div>}
     </Page>
   )
