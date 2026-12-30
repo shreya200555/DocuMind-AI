@@ -7,7 +7,7 @@ import {
   Menu, Moon, Plus, Search, Send, Settings, Sparkles, Sun,
   UserRound, X,
 } from 'lucide-react'
-import { api } from './api'
+import { api, API_URL } from './api'
 import Logo from './components/Logo'
 import DocumentCard from './components/DocumentCard'
 import SearchBox from './components/SearchBox'
@@ -20,6 +20,7 @@ import ProfileForm from './components/ProfileForm'
 import PasswordForm from './components/PasswordForm'
 import { getThemePreference, setThemePreference } from './utils/themePreference'
 import { buildDocumentQuery } from './utils/documentFilters'
+import { consumeSseResponse } from './utils/sse'
 
 const navigation = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -299,6 +300,7 @@ function ChatPage() {
   const [messages, setMessages] = useState([])
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
+  const streamController = useRef(null)
   const bottom = useRef(null)
 
   useEffect(() => {
@@ -336,14 +338,37 @@ function ChatPage() {
     setQuestion('')
     setMessages(items => [...items, { role: 'user', content: value }])
     setBusy(true)
+    streamController.current = new AbortController()
+    setMessages(items => [...items, { role: 'assistant', content: '', citations: [] }])
     try {
-      const response = await api(`/api/chat/conversations/${id}/messages`, {
+      const token = localStorage.getItem('documind_token')
+      const response = await fetch(`${API_URL}/api/chat/conversations/${id}/messages/stream`, {
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ question: value, document_ids: selected }),
+        signal: streamController.current.signal,
       })
-      setMessages(items => [...items, response])
+      await consumeSseResponse(response, event => {
+        if (event.type === 'token') {
+          setMessages(items => items.map((message, index) => index === items.length - 1
+            ? { ...message, content: message.content + event.text }
+            : message))
+        }
+        if (event.type === 'done') {
+          setMessages(items => items.map((message, index) => index === items.length - 1
+            ? { ...message, citations: event.citations || [] }
+            : message))
+        }
+      }, streamController.current.signal)
     } catch (err) {
-      setMessages(items => [...items, { role: 'assistant', content: err.message, citations: [] }])
+      if (err.name !== 'AbortError') {
+        setMessages(items => items.map((message, index) => index === items.length - 1
+          ? { ...message, content: message.content || err.message }
+          : message))
+      }
     } finally { setBusy(false) }
   }
 
@@ -393,7 +418,11 @@ function ChatPage() {
         <form onSubmit={send} className="px-4 pb-4 sm:px-8">
           <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-black/[0.08] bg-white p-2 shadow-soft dark:border-white/10 dark:bg-[#25242B]">
             <textarea value={question} onChange={e => setQuestion(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e) } }} rows={1} placeholder={selected.length ? 'Ask about the selected documents…' : 'Select a document to begin…'} className="max-h-32 min-h-11 flex-1 resize-none border-0 bg-transparent px-3 py-3 text-sm outline-none" />
-            <button disabled={!question.trim() || busy} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-lavender text-white disabled:opacity-40"><ArrowUp size={18} /></button>
+            {busy ? (
+              <button type="button" onClick={() => streamController.current?.abort()} className="h-10 shrink-0 rounded-xl border border-red-200 px-3 text-xs font-bold text-red-500">Stop</button>
+            ) : (
+              <button disabled={!question.trim()} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-lavender text-white disabled:opacity-40"><ArrowUp size={18} /></button>
+            )}
           </div>
         </form>
       </section>
