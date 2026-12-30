@@ -12,6 +12,7 @@ import Logo from './components/Logo'
 import DocumentCard from './components/DocumentCard'
 import SearchBox from './components/SearchBox'
 import UploadArea from './components/UploadArea'
+import CitationCard from './components/CitationCard'
 import { buildDocumentQuery } from './utils/documentFilters'
 
 const navigation = [
@@ -372,7 +373,7 @@ function ChatPage() {
                 {message.role === 'assistant' && <span className="message-avatar"><Brain size={15} /></span>}
                 <div className="message-content">
                   <div className="prose prose-sm max-w-none dark:prose-invert"><ReactMarkdown>{message.content}</ReactMarkdown></div>
-                  {message.citations?.length > 0 && <div className="mt-4 space-y-2">{message.citations.map((citation, citationIndex) => <details key={citationIndex} className="citation"><summary><FileText size={13} /><span>{citation.document_name}{citation.page_number ? ` · Page ${citation.page_number}` : ''}</span></summary><p>{citation.passage}</p></details>)}</div>}
+                  {message.citations?.length > 0 && <div className="mt-4 space-y-2">{message.citations.map((citation, citationIndex) => <CitationCard key={citationIndex} citation={citation} />)}</div>}
                 </div>
               </div>
             ))}
