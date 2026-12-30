@@ -4,7 +4,7 @@ from time import sleep
 from fastapi.testclient import TestClient
 
 from app.database import Base, engine
-from app.main import app
+from app.main import app, auth_attempts
 
 
 client = TestClient(app)
@@ -13,6 +13,7 @@ client = TestClient(app)
 def setup_function():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
+    auth_attempts.clear()
 
 
 def authenticate():
