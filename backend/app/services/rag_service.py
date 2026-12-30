@@ -106,6 +106,24 @@ def build_context(matches: list[dict]) -> str:
     return "\n\n".join(sections)
 
 
+def deduplicate_citations(citations: list[dict], limit: int = 6) -> list[dict]:
+    unique = []
+    seen = set()
+    for citation in citations:
+        key = (
+            citation.get("document_id"),
+            citation.get("page_number"),
+            citation.get("passage", "")[:240],
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(citation)
+        if len(unique) >= limit:
+            break
+    return unique
+
+
 def generate_answer(question: str, context: str, history: list[dict]) -> str:
     if not context.strip():
         return (

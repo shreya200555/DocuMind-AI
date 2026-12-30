@@ -2,6 +2,7 @@ from app.database import Base, SessionLocal, engine
 from app.models import Document, DocumentChunk, DocumentStatus, User
 from app.services.rag_service import keyword_search
 from app.services.rag_service import rerank_matches
+from app.services.rag_service import deduplicate_citations
 from app.services.vector_store import build_metadata_filter
 from app.services.auth_service import hash_password
 
@@ -80,3 +81,15 @@ def test_build_metadata_filter_combines_document_and_page_constraints():
     assert metadata_filter["$and"][0]["document_id"]["$in"] == ["doc-1", "doc-2"]
     assert metadata_filter["$and"][1]["file_type"]["$in"] == ["pdf", "docx"]
     assert metadata_filter["$and"][2]["page_number"]["$gte"] == 10
+
+
+def test_deduplicate_citations_removes_repeated_sources():
+    citations = [
+        {"document_id": "doc-1", "document_name": "A.txt", "page_number": 1, "passage": "Same passage"},
+        {"document_id": "doc-1", "document_name": "A.txt", "page_number": 1, "passage": "Same passage"},
+        {"document_id": "doc-2", "document_name": "B.pdf", "page_number": 4, "passage": "Different passage"},
+    ]
+
+    unique = deduplicate_citations(citations)
+
+    assert len(unique) == 2

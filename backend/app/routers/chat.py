@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from app.database import get_db
 from app.models import Conversation, Document, Message, User
 from app.routers.auth import get_current_user
-from app.services.rag_service import build_context, generate_answer, retrieve_chunks
+from app.services.rag_service import build_context, deduplicate_citations, generate_answer, retrieve_chunks
 from app.services.rag_service import stream_answer
 from app.services.vector_store import delete_document
 
@@ -76,12 +76,12 @@ def stream_message(
         page_max=payload.page_max,
     )
     context = build_context(matches)
-    citations = [{
+    citations = deduplicate_citations([{
         "document_id": match["document_id"],
         "document_name": match["document_name"],
         "page_number": match["page_number"],
         "passage": match["content"][:500],
-    } for match in matches]
+    } for match in matches])
 
     user_message = Message(
         conversation_id=conversation.id,
@@ -282,12 +282,12 @@ def send_message(
     context = build_context(matches)
     answer = generate_answer(payload.question, context, history)
 
-    citations = [{
+    citations = deduplicate_citations([{
         "document_id": match["document_id"],
         "document_name": match["document_name"],
         "page_number": match["page_number"],
         "passage": match["content"][:500],
-    } for match in matches]
+    } for match in matches])
 
     user_message = Message(conversation_id=conversation.id, role="user", content=payload.question, citations="[]")
     assistant_message = Message(
