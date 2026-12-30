@@ -273,3 +273,28 @@ def test_upload_filename_is_sanitized():
     )
     assert response.status_code == 202
     assert response.json()["name"] == "private.txt"
+
+
+def test_cross_user_preview_and_chunks_are_rejected():
+    owner_headers = authenticate()
+    upload = client.post(
+        "/api/documents/upload",
+        headers=owner_headers,
+        files={"file": ("private-preview.txt", BytesIO(b"Private preview content"), "text/plain")},
+    )
+    document_id = upload.json()["id"]
+
+    client.post(
+        "/api/auth/register",
+        json={"name": "Other Preview", "email": "other-preview@example.com", "password": "secure-pass"},
+    )
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "other-preview@example.com", "password": "secure-pass"},
+    )
+    other_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    preview = client.get(f"/api/documents/{document_id}/preview", headers=other_headers)
+    chunks = client.get(f"/api/documents/{document_id}/chunks", headers=other_headers)
+    assert preview.status_code == 404
+    assert chunks.status_code == 404
