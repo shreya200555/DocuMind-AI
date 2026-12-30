@@ -267,6 +267,35 @@ def list_quizzes(
     } for quiz in quizzes]
 
 
+@router.get("/quizzes/{quiz_id}")
+def get_quiz(
+    quiz_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    quiz = db.query(GeneratedQuiz).filter(
+        GeneratedQuiz.id == quiz_id,
+        GeneratedQuiz.user_id == user.id,
+    ).first()
+    if not quiz:
+        raise HTTPException(status_code=404, detail="Quiz not found")
+    return {
+        "id": quiz.id,
+        "title": quiz.title,
+        "difficulty": quiz.difficulty,
+        "document_ids": json.loads(quiz.document_ids),
+        "created_at": quiz.created_at.isoformat(),
+        "questions": [{
+            "id": question.id,
+            "question_type": question.question_type,
+            "question": question.question,
+            "options": json.loads(question.options),
+            "correct_answer": question.correct_answer,
+            "explanation": question.explanation,
+        } for question in quiz.questions],
+    }
+
+
 @router.delete("/quizzes/{quiz_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_quiz(
     quiz_id: str,

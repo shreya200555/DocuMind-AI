@@ -136,3 +136,20 @@ def test_quiz_history_can_be_listed_and_deleted():
 
     listed_after = client.get("/api/tools/quizzes", headers=headers)
     assert all(item["id"] != quiz_id for item in listed_after.json())
+
+
+def test_owned_quiz_can_be_reopened_by_id():
+    headers, ids = authenticate_and_upload(
+        ("quiz-detail.txt", "Light energy is converted into chemical energy in plants."),
+    )
+    created = client.post(
+        "/api/tools/quiz",
+        headers=headers,
+        json={"document_ids": ids, "count": 1, "difficulty": "medium", "type": "multiple_choice"},
+    )
+    quiz_id = created.json()["id"]
+
+    detail = client.get(f"/api/tools/quizzes/{quiz_id}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["id"] == quiz_id
+    assert len(detail.json()["questions"]) >= 1
