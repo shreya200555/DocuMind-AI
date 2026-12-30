@@ -36,10 +36,25 @@ def retrieve_chunks(db: Session, user_id: str, document_ids: list[str], query: s
     try:
         matches = search_chunks(user_id, query, document_ids)
         if matches:
-            return matches
+            return rerank_matches(matches, query)
     except Exception:
         pass
-    return keyword_search(db, document_ids, query)
+    return rerank_matches(keyword_search(db, document_ids, query), query)
+
+
+def rerank_matches(matches: list[dict], query: str, limit: int = 8) -> list[dict]:
+    terms = {term for term in re.findall(r"[a-z0-9]+", query.lower()) if len(term) > 2}
+    ranked = []
+    for match in matches:
+        words = set(re.findall(r"[a-z0-9]+", match["content"].lower()))
+        overlap = len(terms & words)
+        distance = float(match.get("distance", 1.0))
+        if distance < 0:
+            distance = min(abs(distance) / max(len(terms), 1), 1.0)
+        score = (overlap * 2.0) - distance
+        ranked.append((score, match))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    return [match for _, match in ranked[:limit]]
 
 
 def build_context(matches: list[dict]) -> str:
