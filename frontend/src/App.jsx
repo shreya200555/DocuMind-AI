@@ -158,6 +158,7 @@ function Shell() {
 
   return (
     <div className="min-h-screen bg-ivory text-charcoal dark:bg-[#1C1B21] dark:text-[#F4F2EE]">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       {open && <button className="fixed inset-0 z-40 bg-black/30 lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)} />}
       <aside className={`sidebar ${open ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
         <div className="flex h-16 items-center justify-between px-5">
@@ -178,7 +179,7 @@ function Shell() {
           </button>
         </div>
       </aside>
-      <main className="lg:pl-[238px]">
+      <main id="main-content" tabIndex="-1" className="lg:pl-[238px]">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-black/[0.055] bg-ivory/90 px-4 backdrop-blur-xl dark:border-white/[0.07] dark:bg-[#1C1B21]/90 sm:px-7">
           <button className="lg:hidden" onClick={() => setOpen(true)}><Menu size={21} /></button>
           <div className="hidden items-center gap-2 text-xs text-muted sm:flex"><Search size={14} /> Search workspace <kbd className="rounded-md border border-black/10 px-1.5 py-0.5">⌘ K</kbd></div>
