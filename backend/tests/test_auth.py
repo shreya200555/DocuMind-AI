@@ -1,0 +1,39 @@
+from fastapi.testclient import TestClient
+
+from app.database import Base, engine
+from app.main import app
+from app.models import User
+
+
+client = TestClient(app)
+
+
+def setup_function():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+
+def test_health():
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+def test_register_login_and_me():
+    registered = client.post(
+        "/api/auth/register",
+        json={"name": "Test User", "email": "test@example.com", "password": "secure-pass"},
+    )
+    assert registered.status_code == 201
+
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "test@example.com", "password": "secure-pass"},
+    )
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    assert me.json()["email"] == "test@example.com"
+
