@@ -154,3 +154,15 @@ def test_owned_quiz_can_be_reopened_by_id():
     assert detail.status_code == 200
     assert detail.json()["id"] == quiz_id
     assert len(detail.json()["questions"]) >= 1
+
+
+def test_quiz_rejects_excessive_question_count():
+    headers, ids = authenticate_and_upload(
+        ("quiz-limit.txt", "Practice material for a bounded quiz."),
+    )
+    response = client.post(
+        "/api/tools/quiz",
+        headers=headers,
+        json={"document_ids": ids, "count": 51, "difficulty": "medium", "type": "mixed"},
+    )
+    assert response.status_code == 422
