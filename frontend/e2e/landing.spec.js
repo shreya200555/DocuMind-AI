@@ -20,3 +20,10 @@ test('login action exposes email and password fields', async ({ page }) => {
   await expect(page.getByLabel('Email')).toBeVisible()
   await expect(page.getByLabel('Password')).toBeVisible()
 })
+
+test('landing page adapts to a mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: /Your documents/i })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible()
+})
