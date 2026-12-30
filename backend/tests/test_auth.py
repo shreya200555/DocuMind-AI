@@ -130,6 +130,14 @@ def test_authentication_rate_limit_rejects_abuse():
     assert response.status_code == 429
 
 
+def test_registration_rejects_whitespace_only_name():
+    response = client.post(
+        "/api/auth/register",
+        json={"name": "  ", "email": "blank-name@example.com", "password": "secure-pass"},
+    )
+    assert response.status_code == 422
+
+
 def test_authenticated_user_can_delete_account():
     client.post(
         "/api/auth/register",
