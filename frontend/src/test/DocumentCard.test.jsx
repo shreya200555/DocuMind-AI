@@ -27,4 +27,12 @@ describe('DocumentCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Physics.pdf' }))
     expect(onDelete).toHaveBeenCalledWith('doc-1')
   })
+
+  it('opens document preview', () => {
+    const onPreview = vi.fn()
+    render(<DocumentCard document={document} onPreview={onPreview} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview document' }))
+    expect(onPreview).toHaveBeenCalledWith('doc-1')
+  })
 })

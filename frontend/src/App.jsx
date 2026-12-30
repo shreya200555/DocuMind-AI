@@ -13,6 +13,7 @@ import DocumentCard from './components/DocumentCard'
 import SearchBox from './components/SearchBox'
 import UploadArea from './components/UploadArea'
 import CitationCard from './components/CitationCard'
+import DocumentPreview from './components/DocumentPreview'
 import { buildDocumentQuery } from './utils/documentFilters'
 
 const navigation = [
@@ -239,6 +240,7 @@ function Dashboard() {
 
 function LibraryPage() {
   const [documents, setDocuments] = useState([])
+  const [previewId, setPreviewId] = useState('')
   const [query, setQuery] = useState('')
   const [fileType, setFileType] = useState('')
   const [status, setStatus] = useState('')
@@ -269,7 +271,8 @@ function LibraryPage() {
           {order === 'asc' ? 'Ascending' : 'Descending'}
         </button>
       </div>
-      {documents.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{documents.map(doc => <DocumentCard key={doc.id} document={doc} onDelete={remove} />)}</div> : <EmptyState icon={Library} title="No documents found" text="Upload a PDF, DOCX or TXT file to start." />}
+      {documents.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{documents.map(doc => <DocumentCard key={doc.id} document={doc} onDelete={remove} onPreview={setPreviewId} />)}</div> : <EmptyState icon={Library} title="No documents found" text="Upload a PDF, DOCX or TXT file to start." />}
+      <DocumentPreview documentId={previewId} onClose={() => setPreviewId('')} />
     </Page>
   )
 }

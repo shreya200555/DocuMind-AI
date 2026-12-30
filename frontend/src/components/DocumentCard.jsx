@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide-react'
 
-export default function DocumentCard({ document, onDelete }) {
+export default function DocumentCard({ document, onDelete, onPreview }) {
   return (
     <article className="document-card">
       <div className="flex items-start justify-between">
@@ -18,6 +18,11 @@ export default function DocumentCard({ document, onDelete }) {
         )}
       </div>
       <h3 className="mt-5 truncate text-sm font-bold">{document.name}</h3>
+      {onPreview && (
+        <button className="mt-3 w-full rounded-xl border border-black/[0.07] px-3 py-2 text-xs font-bold text-lavender transition hover:border-lavender/30" onClick={() => onPreview(document.id)}>
+          Preview document
+        </button>
+      )}
       <div className="mt-3 flex items-center justify-between text-[11px] text-muted">
         <span>{document.status}</span>
         <span>
