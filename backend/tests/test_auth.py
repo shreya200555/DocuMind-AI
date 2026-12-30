@@ -37,3 +37,36 @@ def test_register_login_and_me():
     assert me.status_code == 200
     assert me.json()["email"] == "test@example.com"
 
+
+def test_duplicate_registration_is_rejected():
+    payload = {"name": "Test User", "email": "test@example.com", "password": "secure-pass"}
+    first = client.post("/api/auth/register", json=payload)
+    second = client.post("/api/auth/register", json=payload)
+
+    assert first.status_code == 201
+    assert second.status_code == 409
+    assert "already exists" in second.json()["detail"].lower()
+
+
+def test_wrong_password_is_rejected():
+    client.post(
+        "/api/auth/register",
+        json={"name": "Test User", "email": "test@example.com", "password": "secure-pass"},
+    )
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "test@example.com", "password": "incorrect-pass"},
+    )
+
+    assert response.status_code == 401
+    assert "incorrect email or password" in response.json()["detail"].lower()
+
+
+def test_invalid_bearer_token_is_rejected():
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": "Bearer invalid-token"},
+    )
+
+    assert response.status_code == 401
+
