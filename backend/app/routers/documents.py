@@ -1,0 +1,139 @@
+import shutil
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.database import get_db
+from app.models import Document, DocumentChunk, DocumentStatus, User
+from app.routers.auth import get_current_user
+from app.schemas import DocumentResponse
+from app.services.document_processor import chunk_pages, extract_document
+
+router = APIRouter(prefix="/api/documents", tags=["documents"])
+ALLOWED_TYPES = {"pdf", "docx", "txt"}
+MAX_SIZE_BYTES = 25 * 1024 * 1024
+
+
+def document_response(document: Document) -> dict:
+    return {
+        "id": document.id,
+        "name": document.name,
+        "file_type": document.file_type,
+        "size_bytes": document.size_bytes,
+        "status": document.status.value,
+        "page_count": document.page_count,
+        "error": document.error,
+        "created_at": document.created_at.isoformat(),
+    }
+
+
+def process_document(document_id: str, path: str, file_type: str) -> None:
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        document = db.query(Document).filter(Document.id == document_id).first()
+        if not document:
+            return
+        document.status = DocumentStatus.PROCESSING
+        db.commit()
+        pages = extract_document(path, file_type)
+        chunks = chunk_pages(pages)
+        document.page_count = max((page.page_number or 0 for page in pages), default=0) or None
+        for chunk in chunks:
+            db.add(DocumentChunk(
+                document_id=document.id,
+                chunk_index=chunk.chunk_index,
+                page_number=chunk.page_number,
+                content=chunk.content,
+            ))
+        document.status = DocumentStatus.READY
+        db.commit()
+    except Exception as exc:
+        if "document" in locals() and document:
+            document.status = DocumentStatus.FAILED
+            document.error = str(exc)
+            db.commit()
+    finally:
+        db.close()
+
+
+@router.get("", response_model=list[DocumentResponse])
+def list_documents(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    documents = db.query(Document).filter(Document.user_id == user.id).order_by(Document.created_at.desc()).all()
+    return [document_response(document) for document in documents]
+
+
+@router.post("/upload", response_model=DocumentResponse, status_code=status.HTTP_202_ACCEPTED)
+async def upload_document(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    original_name = Path(file.filename or "document").name
+    suffix = original_name.rsplit(".", 1)[-1].lower() if "." in original_name else ""
+    if suffix not in ALLOWED_TYPES:
+        raise HTTPException(status_code=400, detail="Supported formats are PDF, DOCX, and TXT")
+
+    upload_dir = Path(settings.upload_dir) / user.id
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    stored_path = upload_dir / f"{uuid.uuid4()}.{suffix}"
+
+    size = 0
+    with stored_path.open("wb") as destination:
+        while chunk := await file.read(1024 * 1024):
+            size += len(chunk)
+            if size > MAX_SIZE_BYTES:
+                destination.close()
+                stored_path.unlink(missing_ok=True)
+                raise HTTPException(status_code=413, detail="Document exceeds the 25 MB upload limit")
+            destination.write(chunk)
+
+    document = Document(
+        user_id=user.id,
+        name=original_name,
+        file_type=suffix,
+        file_path=str(stored_path),
+        size_bytes=size,
+        status=DocumentStatus.UPLOADING,
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    background_tasks.add_task(process_document, document.id, str(stored_path), suffix)
+    return document_response(document)
+
+
+@router.get("/{document_id}", response_model=DocumentResponse)
+def get_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    document = db.query(Document).filter(Document.id == document_id, Document.user_id == user.id).first()
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return document_response(document)
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(
+    document_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    document = db.query(Document).filter(Document.id == document_id, Document.user_id == user.id).first()
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+    try:
+        Path(document.file_path).unlink(missing_ok=True)
+    finally:
+        db.delete(document)
+        db.commit()

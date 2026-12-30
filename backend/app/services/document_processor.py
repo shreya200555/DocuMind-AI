@@ -1,0 +1,77 @@
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import fitz
+from docx import Document as DocxDocument
+
+
+MAX_CHARS = 1800
+OVERLAP_CHARS = 220
+
+
+@dataclass
+class ExtractedPage:
+    page_number: int
+    text: str
+
+
+@dataclass
+class DocumentChunk:
+    chunk_index: int
+    page_number: int | None
+    content: str
+
+
+def clean_text(text: str) -> str:
+    text = text.replace("\u00a0", " ")
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
+
+
+def extract_document(path: str, file_type: str) -> list[ExtractedPage]:
+    suffix = file_type.lower().lstrip(".")
+    if suffix == "pdf":
+        pages = []
+        with fitz.open(path) as pdf:
+            for page_index in range(pdf.page_count):
+                page_text = clean_text(pdf.load_page(page_index).get_text("text"))
+                pages.append(ExtractedPage(page_index + 1, page_text))
+        return pages
+
+    if suffix == "docx":
+        doc = DocxDocument(path)
+        parts = []
+        for paragraph in doc.paragraphs:
+            if paragraph.text.strip():
+                parts.append(paragraph.text.strip())
+        for table in doc.tables:
+            for row in table.rows:
+                parts.append(" | ".join(cell.text.strip() for cell in row.cells))
+        return [ExtractedPage(None, clean_text("\n".join(parts)))]
+
+    if suffix == "txt":
+        text = clean_text(Path(path).read_text(encoding="utf-8", errors="replace"))
+        return [ExtractedPage(None, text)]
+
+    raise ValueError(f"Unsupported document type: {file_type}")
+
+
+def chunk_pages(pages: list[ExtractedPage]) -> list[DocumentChunk]:
+    chunks = []
+    chunk_index = 0
+    for page in pages:
+        if not page.text:
+            continue
+        start = 0
+        while start < len(page.text):
+            end = min(start + MAX_CHARS, len(page.text))
+            content = clean_text(page.text[start:end])
+            if content:
+                chunks.append(DocumentChunk(chunk_index, page.page_number, content))
+                chunk_index += 1
+            if end >= len(page.text):
+                break
+            start = max(end - OVERLAP_CHARS, start + 1)
+    return chunks
