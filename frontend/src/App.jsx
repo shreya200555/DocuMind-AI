@@ -10,6 +10,7 @@ import {
 import { api } from './api'
 import Logo from './components/Logo'
 import DocumentCard from './components/DocumentCard'
+import SearchBox from './components/SearchBox'
 
 const navigation = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -275,7 +276,7 @@ function LibraryPage() {
   const filtered = documents.filter(doc => doc.name.toLowerCase().includes(query.toLowerCase()))
   return (
     <Page title="Document library" description="Organise and manage everything you’ve uploaded." action={<label className="primary-button cursor-pointer"><Plus size={16} /> Upload<input type="file" multiple accept=".pdf,.docx,.txt" className="hidden" onChange={async e => { for (const file of e.target.files) { const form = new FormData(); form.append('file', file); await api('/api/documents/upload', { method: 'POST', body: form }) }; load() }} /></label>}>
-      <div className="mb-5 flex items-center gap-3"><div className="search-box"><Search size={16} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search documents" /></div></div>
+      <div className="mb-5 flex items-center gap-3"><SearchBox value={query} onChange={setQuery} placeholder="Search documents" label="Search documents" /></div>
       {filtered.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{filtered.map(doc => <DocumentCard key={doc.id} document={doc} onDelete={remove} />)}</div> : <EmptyState icon={Library} title="No documents found" text="Upload a PDF, DOCX or TXT file to start." />}
     </Page>
   )
