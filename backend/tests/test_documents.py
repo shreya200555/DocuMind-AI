@@ -89,3 +89,32 @@ def test_upload_rejects_unsupported_format():
         files={"file": ("image.png", BytesIO(b"not-a-document"), "image/png")},
     )
     assert response.status_code == 400
+
+
+def test_list_documents_supports_search_and_filters():
+    headers = authenticate()
+    uploads = [
+        ("physics-notes.txt", b"Energy and thermodynamics"),
+        ("biology-notes.txt", b"Photosynthesis and plants"),
+        ("physics-report.pdf", b"%PDF-1.4 test"),
+    ]
+    for name, content in uploads:
+        response = client.post(
+            "/api/documents/upload",
+            headers=headers,
+            files={"file": (name, BytesIO(content), "application/octet-stream")},
+        )
+        assert response.status_code == 202
+
+    by_search = client.get("/api/documents", headers=headers, params={"search": "physics"})
+    assert by_search.status_code == 200
+    assert {item["name"] for item in by_search.json()} == {"physics-notes.txt", "physics-report.pdf"}
+
+    by_type = client.get("/api/documents", headers=headers, params={"file_type": "txt"})
+    assert by_type.status_code == 200
+    assert all(item["file_type"] == "txt" for item in by_type.json())
+
+    by_status = client.get("/api/documents", headers=headers, params={"status": "failed"})
+    assert by_status.status_code == 200
+    assert all(item["status"] == "failed" for item in by_status.json())
+    assert any(item["name"] == "physics-report.pdf" for item in by_status.json())

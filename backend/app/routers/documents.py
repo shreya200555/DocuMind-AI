@@ -1,7 +1,7 @@
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -78,10 +78,20 @@ def process_document(document_id: str, path: str, file_type: str) -> None:
 
 @router.get("", response_model=list[DocumentResponse])
 def list_documents(
+    search: str | None = Query(default=None, max_length=255),
+    file_type: str | None = Query(default=None, pattern="^(pdf|docx|txt)$"),
+    document_status: str | None = Query(default=None, alias="status", pattern="^(uploading|processing|ready|failed)$"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    documents = db.query(Document).filter(Document.user_id == user.id).order_by(Document.created_at.desc()).all()
+    query = db.query(Document).filter(Document.user_id == user.id)
+    if search:
+        query = query.filter(Document.name.ilike(f"%{search.strip()}%"))
+    if file_type:
+        query = query.filter(Document.file_type == file_type)
+    if document_status:
+        query = query.filter(Document.status == DocumentStatus(document_status))
+    documents = query.order_by(Document.created_at.desc()).all()
     return [document_response(document) for document in documents]
 
 
