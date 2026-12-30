@@ -76,6 +76,8 @@ def list_conversations(
 @router.get("/conversations/{conversation_id}")
 def get_conversation(
     conversation_id: str,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -85,7 +87,9 @@ def get_conversation(
     ).first()
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation not found")
-    messages = db.query(Message).filter(Message.conversation_id == conversation.id).order_by(Message.created_at).all()
+    messages = db.query(Message).filter(
+        Message.conversation_id == conversation.id,
+    ).order_by(Message.created_at.asc()).limit(limit).offset(offset).all()
     return {
         "id": conversation.id,
         "title": conversation.title,

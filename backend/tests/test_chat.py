@@ -193,3 +193,39 @@ def test_conversation_history_supports_bounded_pagination():
     assert second.status_code == 200
     assert len(first.json()) == 2
     assert len(second.json()) == 1
+
+
+def test_conversation_messages_support_bounded_pagination():
+    headers = authenticate()
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("messages.txt", BytesIO(b"The message pagination source."), "text/plain")},
+    )
+    document_id = upload.json()["id"]
+    conversation = client.post(
+        "/api/chat/conversations",
+        headers=headers,
+        json={"title": "Paged messages", "document_ids": [document_id]},
+    )
+    conversation_id = conversation.json()["id"]
+    for index in range(3):
+        response = client.post(
+            f"/api/chat/conversations/{conversation_id}/messages",
+            headers=headers,
+            json={"question": f"What is point {index}?", "document_ids": [document_id]},
+        )
+        assert response.status_code == 200
+
+    first = client.get(
+        f"/api/chat/conversations/{conversation_id}",
+        headers=headers,
+        params={"limit": 2, "offset": 0},
+    )
+    second = client.get(
+        f"/api/chat/conversations/{conversation_id}",
+        headers=headers,
+        params={"limit": 2, "offset": 2},
+    )
+    assert len(first.json()["messages"]) == 2
+    assert len(second.json()["messages"]) == 2
