@@ -143,3 +143,27 @@ def test_conversation_owner_can_delete_history():
         headers=headers,
     )
     assert read.status_code == 404
+
+
+def test_conversation_owner_can_rename_history():
+    headers = authenticate()
+    upload = client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("chat-title.txt", BytesIO(b"Document text"), "text/plain")},
+    )
+    document_id = upload.json()["id"]
+    conversation = client.post(
+        "/api/chat/conversations",
+        headers=headers,
+        json={"title": "Original title", "document_ids": [document_id]},
+    )
+    conversation_id = conversation.json()["id"]
+
+    renamed = client.patch(
+        f"/api/chat/conversations/{conversation_id}",
+        headers=headers,
+        json={"title": "Thermodynamics review"},
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["title"] == "Thermodynamics review"

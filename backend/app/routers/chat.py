@@ -23,6 +23,10 @@ class ConversationRequest(BaseModel):
     document_ids: list[str] = Field(default_factory=list)
 
 
+class ConversationTitleRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+
+
 @router.post("/conversations")
 def create_conversation(
     payload: ConversationRequest,
@@ -106,6 +110,32 @@ def delete_conversation(
         raise HTTPException(status_code=404, detail="Conversation not found")
     db.delete(conversation)
     db.commit()
+
+
+@router.patch("/conversations/{conversation_id}")
+def update_conversation_title(
+    conversation_id: str,
+    payload: ConversationTitleRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    conversation = db.query(Conversation).filter(
+        Conversation.id == conversation_id,
+        Conversation.user_id == user.id,
+    ).first()
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    conversation.title = payload.title.strip()
+    if not conversation.title:
+        raise HTTPException(status_code=422, detail="Conversation title cannot be blank")
+    db.commit()
+    db.refresh(conversation)
+    return {
+        "id": conversation.id,
+        "title": conversation.title,
+        "document_ids": json.loads(conversation.document_ids),
+        "created_at": conversation.created_at.isoformat(),
+    }
 
 
 @router.post("/conversations/{conversation_id}/messages")
