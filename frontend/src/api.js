@@ -29,7 +29,7 @@ export async function api(path, options = {}) {
   if (!(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  const response = await fetch(`${API_URL}${path}`, { ...options, headers })
+  const response = await fetchWithRetry(fetch, `${API_URL}${path}`, { ...options, headers }, 2)
   if (!response.ok) {
     const body = await response.json().catch(() => ({ detail: 'Request failed' }))
     throw new Error(body.detail || 'Request failed')
