@@ -18,6 +18,7 @@ import QuizCard from './components/QuizCard'
 import ResultCard from './components/ResultCard'
 import ProfileForm from './components/ProfileForm'
 import PasswordForm from './components/PasswordForm'
+import { getThemePreference, setThemePreference } from './utils/themePreference'
 import { buildDocumentQuery } from './utils/documentFilters'
 
 const navigation = [
@@ -143,7 +144,7 @@ function Protected({ children }) {
 function Shell() {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const [dark, setDark] = useState(localStorage.getItem('documind_theme') === 'dark')
+  const [dark, setDark] = useState(getThemePreference() === 'dark')
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -152,7 +153,7 @@ function Shell() {
   function toggleTheme() {
     const next = !dark
     setDark(next)
-    localStorage.setItem('documind_theme', next ? 'dark' : 'light')
+    setThemePreference(next ? 'dark' : 'light')
   }
 
   return (
@@ -478,11 +479,9 @@ function ComparePage() {
 }
 
 function SettingsPage() {
-  const [theme, setTheme] = useState(localStorage.getItem('documind_theme') || 'light')
+  const [theme, setTheme] = useState(getThemePreference())
   function setPreference(value) {
-    setTheme(value)
-    localStorage.setItem('documind_theme', value)
-    document.documentElement.classList.toggle('dark', value === 'dark')
+    setTheme(setThemePreference(value))
   }
   return (
     <Page title="Settings" description="Personalise your DocuMind workspace.">
