@@ -118,3 +118,37 @@ def test_list_documents_supports_search_and_filters():
     assert by_status.status_code == 200
     assert all(item["status"] == "failed" for item in by_status.json())
     assert any(item["name"] == "physics-report.pdf" for item in by_status.json())
+
+
+def test_list_documents_supports_sorting():
+    headers = authenticate()
+    uploads = [
+        ("zeta.txt", b"A" * 40),
+        ("alpha.txt", b"B" * 20),
+        ("middle.docx", b"C" * 30),
+    ]
+    for name, content in uploads:
+        response = client.post(
+            "/api/documents/upload",
+            headers=headers,
+            files={"file": (name, BytesIO(content), "application/octet-stream")},
+        )
+        assert response.status_code == 202
+
+    by_name = client.get(
+        "/api/documents",
+        headers=headers,
+        params={"sort_by": "name", "order": "asc"},
+    )
+    assert by_name.status_code == 200
+    names = [item["name"] for item in by_name.json()]
+    assert names == sorted(names)
+
+    by_size = client.get(
+        "/api/documents",
+        headers=headers,
+        params={"sort_by": "size_bytes", "order": "desc"},
+    )
+    assert by_size.status_code == 200
+    sizes = [item["size_bytes"] for item in by_size.json()]
+    assert sizes == sorted(sizes, reverse=True)

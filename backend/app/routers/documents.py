@@ -81,6 +81,8 @@ def list_documents(
     search: str | None = Query(default=None, max_length=255),
     file_type: str | None = Query(default=None, pattern="^(pdf|docx|txt)$"),
     document_status: str | None = Query(default=None, alias="status", pattern="^(uploading|processing|ready|failed)$"),
+    sort_by: str = Query(default="created_at", pattern="^(created_at|name|size_bytes|file_type)$"),
+    order: str = Query(default="desc", pattern="^(asc|desc)$"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -91,7 +93,14 @@ def list_documents(
         query = query.filter(Document.file_type == file_type)
     if document_status:
         query = query.filter(Document.status == DocumentStatus(document_status))
-    documents = query.order_by(Document.created_at.desc()).all()
+    sort_column = {
+        "created_at": Document.created_at,
+        "name": Document.name,
+        "size_bytes": Document.size_bytes,
+        "file_type": Document.file_type,
+    }[sort_by]
+    sort_expression = sort_column.asc() if order == "asc" else sort_column.desc()
+    documents = query.order_by(sort_expression, Document.id.asc()).all()
     return [document_response(document) for document in documents]
 
 
