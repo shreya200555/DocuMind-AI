@@ -166,3 +166,15 @@ def test_quiz_rejects_excessive_question_count():
         json={"document_ids": ids, "count": 51, "difficulty": "medium", "type": "mixed"},
     )
     assert response.status_code == 422
+
+
+def test_resume_rejects_short_job_description():
+    headers, ids = authenticate_and_upload(
+        ("resume-validation.txt", "Python and SQL experience."),
+    )
+    response = client.post(
+        "/api/tools/resume/analyze",
+        headers=headers,
+        json={"resume_document_id": ids[0], "job_description": "Python role"},
+    )
+    assert response.status_code == 422
